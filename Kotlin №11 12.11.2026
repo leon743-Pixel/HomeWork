@@ -1,0 +1,561 @@
+1. app/build.gradle.kts
+
+plugins {
+    id("com.android.application")
+}
+
+android {
+    namespace = "com.example.proekt"
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = "com.example.proekt"
+        minSdk = 24
+        targetSdk = 37
+        versionCode = 1
+        versionName = "1.0"
+    }
+
+    buildFeatures {
+        viewBinding = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.12.0")
+    implementation("androidx.appcompat:appcompat:1.6.1")
+    implementation("com.google.android.material:material:1.11.0")
+    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+    implementation("androidx.navigation:navigation-fragment-ktx:2.7.7")
+    implementation("androidx.navigation:navigation-ui-ktx:2.7.7")
+    implementation("androidx.core:core-splashscreen:1.0.1")
+    implementation("com.airbnb.android:lottie:6.4.0")
+}
+2. gradle.properties
+properties
+org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+org.gradle.configuration-cache=true
+kotlin.code.style=official
+android.useAndroidX=true
+
+3. AndroidManifest.xml
+
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Proekt.Starting">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Proekt.Starting">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+    </application>
+</manifest>
+
+4. res/values/colors.xml
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="splash_background">#6200EE</color>
+    <color name="purple_500">#6200EE</color>
+    <color name="purple_700">#3700B3</color>
+    <color name="teal_200">#03DAC5</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+</resources>
+
+5. res/values/strings.xml
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Proekt</string>
+</resources>
+
+6. res/values/themes.xml
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <style name="Theme.Proekt" parent="Theme.Material3.DayNight.NoActionBar" />
+
+    <style name="Theme.Proekt.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="postSplashScreenTheme">@style/Theme.Proekt</item>
+    </style>
+
+</resources>
+
+7. res/layout/activity_main.xml
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.fragment.app.FragmentContainerView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/nav_host_fragment"
+    android:name="androidx.navigation.fragment.NavHostFragment"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    app:defaultNavHost="true"
+    app:navGraph="@navigation/nav_graph" />
+
+8. res/navigation/nav_graph.xml
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/nav_graph"
+    app:startDestination="@id/loginFragment">
+
+    <fragment
+        android:id="@+id/loginFragment"
+        android:name="com.example.proekt.LoginFragment"
+        android:label="Login">
+        <action
+            android:id="@+id/action_login_to_quiz"
+            app:destination="@id/quizFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/quizFragment"
+        android:name="com.example.proekt.QuizFragment"
+        android:label="Quiz">
+        <action
+            android:id="@+id/action_quiz_to_result"
+            app:destination="@id/resultFragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/resultFragment"
+        android:name="com.example.proekt.ResultFragment"
+        android:label="Result" />
+</navigation>
+
+9. MainActivity.kt
+package com.example.proekt
+
+import android.os.Bundle
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.example.proekt.databinding.ActivityMainBinding
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityMainBinding
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
+        super.onCreate(savedInstanceState)
+
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+    }
+}
+
+10. res/layout/fragment_login.xml
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="24dp"
+    android:gravity="center">
+
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/tilLogin"
+        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="Логин">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/etLogin"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="text" />
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/tilPassword"
+        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:hint="Пароль"
+        app:passwordToggleEnabled="true">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/etPassword"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="textPassword" />
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnStart"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:text="Начать тест" />
+</LinearLayout>
+
+11. LoginFragment.kt
+package com.example.proekt
+
+import android.content.Context
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Toast
+import androidx.fragment.app.Fragment
+import androidx.navigation.fragment.findNavController
+import com.example.proekt.databinding.FragmentLoginBinding
+
+class LoginFragment : Fragment() {
+
+    private var _binding: FragmentLoginBinding? = null
+    private val binding get() = _binding!!
+
+    private val prefs by lazy {
+        requireContext().getSharedPreferences("user_prefs", Context.MODE_PRIVATE)
+    }
+
+    override fun onCreateView(
+        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
+    ): View {
+        _binding = FragmentLoginBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        binding.etLogin.setText(prefs.getString("login", ""))
+        binding.etPassword.setText(prefs.getString("password", ""))
+
+        binding.btnStart.setOnClickListener {
+            val login = binding.etLogin.text?.toString()?.trim().orEmpty()
+            val password = binding.etPassword.text?.toString().orEmpty()
+
+            if (login.isEmpty() || password.isEmpty()) {
+                Toast.makeText(requireContext(), "Заполните все поля", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            prefs.edit()
+                .putString("login", login)
+                .putString("password", password)
+                .apply()
+
+            findNavController().navigate(R.id.action_login_to_quiz)
+        }
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
+    }
+}
+
+12. res/layout/fragment_quiz.xml
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <TextView
+        android:id="@+id/tvProgress"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textSize="14sp" />
+
+    <TextView
+        android:id="@+id/tvQuestion"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:textSize="20sp"
+        android:textStyle="bold" />
+
+    <RadioGroup
+        android:id="@+id/rgOptions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnNext"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:text="Ответить" />
+</LinearLayout>
+
+13. QuizDbHelper.kt
+package com.example.proekt
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+
+data class Question(
+    val id: Int,
+    val text: String,
+    val options: List<String>,
+    val correctIndex: Int
+)
+
+class QuizDbHelper(context: Context) :
+    SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
+
+    companion object {
+        private const val DB_NAME = "quiz.db"
+        private const val DB_VERSION = 1
+        private const val TABLE = "questions"
+    }
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE $TABLE (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                text TEXT NOT NULL,
+                option1 TEXT NOT NULL,
+                option2 TEXT NOT NULL,
+                option3 TEXT NOT NULL,
+                option4 TEXT NOT NULL,
+                correct_index INTEGER NOT NULL
+            )
+        """.trimIndent())
+
+        insertSeed(db, "Столица Франции?", listOf("Берлин", "Париж", "Мадрид", "Рим"), 1)
+        insertSeed(db, "2 + 2 * 2 = ?", listOf("8", "6", "4", "10"), 1)
+        insertSeed(db, "Какой язык используется в Android по умолчанию?", listOf("Swift", "Java/Kotlin", "Python", "C#"), 1)
+        insertSeed(db, "Сколько планет в Солнечной системе?", listOf("7", "8", "9", "10"), 1)
+        insertSeed(db, "Что такое ViewBinding?", listOf("База данных", "Генератор классов для доступа к View", "Анимация", "Сеть"), 1)
+    }
+
+    private fun insertSeed(db: SQLiteDatabase, text: String, opts: List<String>, correct: Int) {
+        val cv = ContentValues().apply {
+            put("text", text)
+            put("option1", opts[0])
+            put("option2", opts[1])
+            put("option3", opts[2])
+            put("option4", opts[3])
+            put("correct_index", correct)
+        }
+        db.insert(TABLE, null, cv)
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        db.execSQL("DROP TABLE IF EXISTS $TABLE")
+        onCreate(db)
+    }
+
+    fun getAllQuestions(): List<Question> {
+        val list = mutableListOf<Question>()
+        readableDatabase.query(TABLE, null, null, null, null, null, "id ASC").use { c ->
+            while (c.moveToNext()) {
+                list.add(
+                    Question(
+                        id = c.getInt(c.getColumnIndexOrThrow("id")),
+                        text = c.getString(c.getColumnIndexOrThrow("text")),
+                        options = listOf(
+                            c.getString(c.getColumnIndexOrThrow("option1")),
+                            c.getString(c.getColumnIndexOrThrow("option2")),
+                            c.getString(c.getColumnIndexOrThrow("option3")),
+                            c.getString(c.getColumnIndexOrThrow("option4"))
+                        ),
+                        correctIndex = c.getInt(c.getColumnIndexOrThrow("correct_index"))
+                    )
+                )
+            }
+        }
+        return list
+    }
+}
+
+14. QuizFragment.kt
+package com.example.proekt
+
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.RadioButton
+import android.widget.Toast
+import androidx.fragment.app.Fragment
+import androidx.navigation.fragment.findNavController
+import com.example.proekt.databinding.FragmentQuizBinding
+
+class QuizFragment : Fragment() {
+
+    private var _binding: FragmentQuizBinding? = null
+    private val binding get() = _binding!!
+
+    private lateinit var questions: List<Question>
+    private var currentIndex = 0
+    private var score = 0
+
+    override fun onCreateView(
+        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
+    ): View {
+        _binding = FragmentQuizBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        questions = QuizDbHelper(requireContext()).getAllQuestions()
+        if (questions.isEmpty()) {
+            Toast.makeText(requireContext(), "Нет вопросов в БД", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        showQuestion()
+
+        binding.btnNext.setOnClickListener {
+            val selectedId = binding.rgOptions.checkedRadioButtonId
+            if (selectedId == -1) {
+                Toast.makeText(requireContext(), "Выберите вариант", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            val selectedIndex = binding.rgOptions.indexOfChild(
+                binding.rgOptions.findViewById(selectedId)
+            )
+            if (selectedIndex == questions[currentIndex].correctIndex) score++
+
+            currentIndex++
+            if (currentIndex < questions.size) {
+                showQuestion()
+            } else {
+                val bundle = Bundle().apply { putInt("score", score) }
+                findNavController().navigate(R.id.action_quiz_to_result, bundle)
+            }
+        }
+    }
+
+    private fun showQuestion() {
+        val q = questions[currentIndex]
+        binding.tvProgress.text = "Вопрос ${currentIndex + 1} из ${questions.size}"
+        binding.tvQuestion.text = q.text
+        binding.rgOptions.removeAllViews()
+
+        q.options.forEach { option ->
+            val rb = RadioButton(requireContext()).apply {
+                id = View.generateViewId()
+                text = option
+            }
+            binding.rgOptions.addView(rb)
+        }
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
+    }
+}
+
+15. res/layout/fragment_result.xml
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="24dp">
+
+    <TextView
+        android:id="@+id/tvResult"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textSize="22sp"
+        android:textStyle="bold"
+        android:gravity="center" />
+
+    <TextView
+        android:id="@+id/tvScore"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:textSize="16sp" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnRestart"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="32dp"
+        android:text="Пройти заново" />
+</LinearLayout>
+
+16. ResultFragment.kt
+package com.example.proekt
+
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import androidx.fragment.app.Fragment
+import androidx.navigation.NavOptions
+import androidx.navigation.fragment.findNavController
+import com.example.proekt.databinding.FragmentResultBinding
+
+class ResultFragment : Fragment() {
+
+    private var _binding: FragmentResultBinding? = null
+    private val binding get() = _binding!!
+
+    override fun onCreateView(
+        inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
+    ): View {
+        _binding = FragmentResultBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        val score = arguments?.getInt("score") ?: 0
+        val total = 5
+
+        binding.tvScore.text = "Правильных ответов: $score из $total"
+
+        when {
+            score >= 4 -> binding.tvResult.text = "Отлично! Вы настоящий эксперт 🎉"
+            score >= 2 -> binding.tvResult.text = "Неплохо! Но есть куда расти 👍"
+            else -> binding.tvResult.text = "Стоит повторить материал 📚"
+        }
+
+        binding.btnRestart.setOnClickListener {
+            val navOptions = NavOptions.Builder()
+                .setPopUpTo(R.id.nav_graph, true)
+                .build()
+            findNavController().navigate(R.id.loginFragment, null, navOptions)
+        }
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
+    }
+}
+
+
