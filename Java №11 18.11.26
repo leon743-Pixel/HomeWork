@@ -1,0 +1,661 @@
+C:\V2\build.gradle.kts
+kotlin
+plugins {
+    id("com.android.application") version "8.2.1" apply false
+}
+
+C:\V2\gradle\wrapper\gradle-wrapper.properties
+properties
+distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionUrl=https\://services.gradle.org/distributions/gradle-8.5-bin.zip
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+
+
+C:\V2\gradle.properties
+properties
+org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+android.useAndroidX=true
+android.enableJetifier=true
+android.nonTransitiveRClass=true
+
+
+C:\V2\app\build.gradle.kts
+kotlin
+plugins {
+    id("com.android.application")
+}
+
+android {
+    namespace = "com.example.smarthome"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "com.example.smarthome"
+        minSdk = 21
+        targetSdk = 34
+        versionCode = 1
+        versionName = "1.0"
+    }
+
+    buildFeatures {
+        viewBinding = true
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation("androidx.appcompat:appcompat:1.6.1")
+    implementation("com.google.android.material:material:1.11.0")
+    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+    implementation("androidx.drawerlayout:drawerlayout:1.2.0")
+}
+
+
+C:\V2\app\src\main\AndroidManifest.xml
+xml
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.SmartHome">
+
+        <activity
+            android:name=".LoginActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ActivityAbout"
+            android:exported="false"
+            android:label="О приложении" />
+
+    </application>
+</manifest>
+
+
+C:\V2\app\src\main\res\layout\activity_main.xml
+xml
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.drawerlayout.widget.DrawerLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/drawerLayout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/colorBackground">
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="16dp">
+
+            <ImageButton
+                android:id="@+id/buttonMenu"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:src="@android:drawable/ic_menu_sort_by_size"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Меню"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintEnd_toEndOf="parent" />
+
+            <TextView
+                android:id="@+id/textViewGreeting"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:text="Добро пожаловать!"
+                android:textColor="@color/colorSecondaryVariant"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toStartOf="@id/buttonMenu" />
+
+            <TextView
+                android:id="@+id/textViewTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/title_ac"
+                android:textColor="@color/colorOnBackground"
+                android:textSize="24sp"
+                android:textStyle="bold"
+                app:layout_constraintTop_toBottomOf="@id/textViewGreeting"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent" />
+
+            <TextView
+                android:id="@+id/textViewSubtitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/subtitle_ac"
+                android:textColor="@color/colorTextSecondary"
+                android:textSize="14sp"
+                app:layout_constraintTop_toBottomOf="@id/textViewTitle"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent" />
+
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/switchPower"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="@string/switch_power"
+                android:textSize="18sp"
+                android:checked="true"
+                app:layout_constraintTop_toBottomOf="@id/textViewSubtitle"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent" />
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardTemperature"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="4dp"
+                app:cardBackgroundColor="@color/colorSurface"
+                app:layout_constraintTop_toBottomOf="@id/switchPower"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:padding="24dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Целевая температура"
+                        android:textColor="@color/colorTextSecondary"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/textViewTemperature"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="+22°C"
+                        android:textColor="@color/colorOnSurface"
+                        android:textSize="48sp"
+                        android:textStyle="bold" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:layout_marginTop="16dp">
+
+                        <Button
+                            android:id="@+id/buttonCool"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="8dp"
+                            android:text="@string/btn_cool" />
+
+                        <Button
+                            android:id="@+id/buttonHeat"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:layout_marginStart="8dp"
+                            android:text="@string/btn_heat" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardModes"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="4dp"
+                app:cardBackgroundColor="@color/colorSurface"
+                app:layout_constraintTop_toBottomOf="@id/cardTemperature"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Режимы работы"
+                        android:textColor="@color/colorOnSurface"
+                        android:textSize="16sp"
+                        android:textStyle="bold"
+                        android:layout_marginBottom="8dp" />
+
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/switchSleepMode"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/switch_sleep"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:id="@+id/textViewStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Статус: работает"
+                        android:textColor="@color/colorTextSecondary"
+                        android:textSize="14sp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <Button
+                android:id="@+id/buttonPowerOff"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:layout_marginBottom="16dp"
+                android:text="@string/btn_power_off"
+                android:textSize="16sp"
+                app:layout_constraintTop_toBottomOf="@id/cardModes"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintBottom_toBottomOf="parent" />
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+    </ScrollView>
+
+    <com.google.android.material.navigation.NavigationView
+        android:id="@+id/navigationView"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:layout_gravity="start"
+        app:headerLayout="@layout/nav_header"
+        app:menu="@menu/drawer_menu" />
+
+</androidx.drawerlayout.widget.DrawerLayout>
+
+
+C:\V2\app\src\main\res\layout\nav_header.xml (новый файл)
+xml
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="160dp"
+    android:orientation="vertical"
+    android:gravity="bottom"
+    android:padding="16dp"
+    android:background="@color/colorSecondaryVariant">
+
+    <ImageView
+        android:id="@+id/imageViewAvatar"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:src="@android:drawable/ic_menu_myplaces"
+        android:contentDescription="Аватар" />
+
+    <TextView
+        android:id="@+id/textViewHeaderName"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Пользователь"
+        android:textColor="#FFFFFF"
+        android:textSize="18sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/textViewHeaderSubtitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Умный дом"
+        android:textColor="#E5E7EB"
+        android:textSize="14sp" />
+</LinearLayout>
+
+
+C:\V2\app\src\main\res\layout\activity_about.xml (новый файл)
+xml
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/colorBackground">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp"
+        android:gravity="center_horizontal">
+
+        <ImageView
+            android:id="@+id/imageViewAppIcon"
+            android:layout_width="96dp"
+            android:layout_height="96dp"
+            android:src="@mipmap/ic_launcher"
+            android:contentDescription="Иконка приложения" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Умный дом"
+            android:textColor="@color/colorOnBackground"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Версия 1.0"
+            android:textColor="@color/colorTextSecondary"
+            android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="Автор приложения: Ваше Имя\nГруппа: Ваша группа\nУчебный проект по Android"
+            android:textColor="@color/colorOnBackground"
+            android:textSize="16sp"
+            android:lineSpacingExtra="6dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Приложение позволяет управлять кондиционером: включать/выключать питание, регулировать целевую температуру, включать режим сна. Реализовано с использованием ViewBinding и бокового навигационного меню."
+            android:textColor="@color/colorTextSecondary"
+            android:textSize="14sp"
+            android:lineSpacingExtra="4dp" />
+    </LinearLayout>
+</ScrollView>
+
+
+C:\V2\app\src\main\res\menu\drawer_menu.xml
+xml
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <group android:checkableBehavior="single">
+        <item
+            android:id="@+id/nav_home"
+            android:title="Главный экран" />
+
+        <item
+            android:id="@+id/nav_about"
+            android:title="О приложении" />
+    </group>
+</menu>
+
+
+C:\V2\app\src\main\java\com\example\smarthome\LoginActivity.java
+java
+package com.example.smarthome;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.example.smarthome.databinding.ActivityLoginBinding;
+
+public class LoginActivity extends AppCompatActivity {
+
+    private static final String KEY_LOGIN = "key_login";
+    private static final String KEY_PASSWORD = "key_password";
+
+    public static final String EXTRA_USERNAME = "extra_username";
+
+    private ActivityLoginBinding binding;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        binding = ActivityLoginBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
+
+        if (savedInstanceState != null) {
+            String savedLogin = savedInstanceState.getString(KEY_LOGIN);
+            String savedPassword = savedInstanceState.getString(KEY_PASSWORD);
+            if (savedLogin != null) binding.editTextLogin.setText(savedLogin);
+            if (savedPassword != null) binding.editTextPassword.setText(savedPassword);
+        }
+
+        binding.buttonLogin.setOnClickListener(v -> {
+            String login = binding.editTextLogin.getText() != null
+                    ? binding.editTextLogin.getText().toString().trim() : "";
+            String password = binding.editTextPassword.getText() != null
+                    ? binding.editTextPassword.getText().toString() : "";
+
+            if (login.isEmpty()) {
+                binding.textInputLayoutLogin.setError("Введите логин");
+                return;
+            } else {
+                binding.textInputLayoutLogin.setError(null);
+            }
+
+            if (password.isEmpty()) {
+                binding.textInputLayoutPassword.setError("Введите пароль");
+                return;
+            } else {
+                binding.textInputLayoutPassword.setError(null);
+            }
+
+            if (login.equals("admin") && password.equals("1234")) {
+                Toast.makeText(this, "Авторизация успешна", Toast.LENGTH_SHORT).show();
+                Intent intent = new Intent(LoginActivity.this, MainActivity.class);
+                intent.putExtra(EXTRA_USERNAME, login);
+                startActivity(intent);
+                finish();
+            } else {
+                binding.textInputLayoutLogin.setError("Неверный логин или пароль");
+                Toast.makeText(this, "Ошибка авторизации", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(KEY_LOGIN, binding.editTextLogin.getText() != null
+                ? binding.editTextLogin.getText().toString() : "");
+        outState.putString(KEY_PASSWORD, binding.editTextPassword.getText() != null
+                ? binding.editTextPassword.getText().toString() : "");
+    }
+}
+
+
+C:\V2\app\src\main\java\com\example\smarthome\MainActivity.java
+java
+package com.example.smarthome;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.GravityCompat;
+
+import com.example.smarthome.databinding.ActivityMainBinding;
+import com.example.smarthome.databinding.NavHeaderBinding;
+
+public class MainActivity extends AppCompatActivity {
+
+    private static final String KEY_TEMPERATURE = "key_temperature";
+    private static final String KEY_POWER = "key_power";
+    private static final String KEY_SLEEP = "key_sleep";
+    private static final String KEY_STATUS = "key_status";
+
+    private ActivityMainBinding binding;
+    private int currentTemperature = 22;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        binding = ActivityMainBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
+
+        String username = getIntent().getStringExtra(LoginActivity.EXTRA_USERNAME);
+        if (username == null || username.isEmpty()) username = "Гость";
+
+        binding.textViewGreeting.setText("Добро пожаловать, " + username + "!");
+
+        NavHeaderBinding headerBinding = NavHeaderBinding.bind(
+                binding.navigationView.getHeaderView(0));
+        headerBinding.textViewHeaderName.setText(username);
+
+        if (savedInstanceState != null) {
+            currentTemperature = savedInstanceState.getInt(KEY_TEMPERATURE, 22);
+            binding.switchPower.setChecked(savedInstanceState.getBoolean(KEY_POWER, true));
+            binding.switchSleepMode.setChecked(savedInstanceState.getBoolean(KEY_SLEEP, false));
+            String savedStatus = savedInstanceState.getString(KEY_STATUS);
+            if (savedStatus != null) binding.textViewStatus.setText(savedStatus);
+        }
+
+        updateTemperatureDisplay();
+
+        binding.buttonMenu.setOnClickListener(v ->
+                binding.drawerLayout.openDrawer(GravityCompat.START));
+
+        binding.buttonCool.setOnClickListener(v -> {
+            if (currentTemperature > 16) {
+                currentTemperature--;
+                updateTemperatureDisplay();
+                binding.textViewStatus.setText("Статус: работает на охлаждение");
+                Toast.makeText(this, "Температура понижена до " + currentTemperature + "°C",
+                        Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "Минимальная температура 16°C", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        binding.buttonHeat.setOnClickListener(v -> {
+            if (currentTemperature < 30) {
+                currentTemperature++;
+                updateTemperatureDisplay();
+                binding.textViewStatus.setText("Статус: работает на обогрев");
+                Toast.makeText(this, "Температура повышена до " + currentTemperature + "°C",
+                        Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(this, "Максимальная температура 30°C", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        binding.buttonPowerOff.setOnClickListener(v -> {
+            binding.switchPower.setChecked(false);
+            binding.textViewStatus.setText("Статус: выключен");
+            Toast.makeText(this, "Кондиционер выключен", Toast.LENGTH_SHORT).show();
+        });
+
+        binding.switchPower.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (isChecked) {
+                binding.textViewStatus.setText("Статус: работает");
+                Toast.makeText(this, "Кондиционер включён", Toast.LENGTH_SHORT).show();
+            } else {
+                binding.textViewStatus.setText("Статус: выключен");
+                Toast.makeText(this, "Кондиционер выключен", Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        binding.switchSleepMode.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (isChecked) {
+                Toast.makeText(this, "Режим сна включён", Toast.LENGTH_SHORT).show();
+                binding.textViewStatus.setText("Статус: режим сна");
+            } else {
+                Toast.makeText(this, "Режим сна выключен", Toast.LENGTH_SHORT).show();
+                binding.textViewStatus.setText("Статус: обычный режим");
+            }
+        });
+
+        binding.navigationView.setNavigationItemSelectedListener(item -> {
+            int id = item.getItemId();
+            if (id == R.id.nav_about) {
+                startActivity(new Intent(MainActivity.this, ActivityAbout.class));
+            } else if (id == R.id.nav_home) {
+                Toast.makeText(this, "Вы уже на главном экране", Toast.LENGTH_SHORT).show();
+            }
+            binding.drawerLayout.closeDrawer(GravityCompat.START);
+            return true;
+        });
+    }
+
+    private void updateTemperatureDisplay() {
+        binding.textViewTemperature.setText(String.format("+%d°C", currentTemperature));
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(KEY_TEMPERATURE, currentTemperature);
+        outState.putBoolean(KEY_POWER, binding.switchPower.isChecked());
+        outState.putBoolean(KEY_SLEEP, binding.switchSleepMode.isChecked());
+        outState.putString(KEY_STATUS, binding.textViewStatus.getText().toString());
+    }
+}
+
+
+C:\V2\app\src\main\java\com\example\smarthome\ActivityAbout.java
+java
+package com.example.smarthome;
+
+import android.os.Bundle;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.example.smarthome.databinding.ActivityAboutBinding;
+
+public class ActivityAbout extends AppCompatActivity {
+
+    private ActivityAboutBinding binding;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        binding = ActivityAboutBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
+    }
+}
+
+
