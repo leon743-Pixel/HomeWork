@@ -1,0 +1,34 @@
+Сообщение 1 — подтверждение выключения кондиционера
+Вставлено внутрь onCreate, вместо прежнего обработчика buttonPowerOff:
+
+java
+binding.buttonPowerOff.setOnClickListener(v -> {
+    new AlertDialog.Builder(this)
+            .setTitle("Выключение")
+            .setMessage("Вы уверены, что хотите выключить кондиционер?")
+            .setPositiveButton("Да", (dialog, which) -> {
+                binding.switchPower.setChecked(false);
+                binding.textViewStatus.setText("Статус: выключен");
+            })
+            .setNegativeButton("Отмена", null)
+            .show();
+});
+
+Сообщение 2 — информирование о режиме сна
+Вставлено внутрь onCreate, вместо прежнего обработчика switchSleepMode:
+
+java
+binding.switchSleepMode.setOnCheckedChangeListener((buttonView, isChecked) -> {
+    if (isChecked) {
+        binding.textViewStatus.setText("Статус: режим сна");
+        new AlertDialog.Builder(this)
+                .setTitle("Режим сна")
+                .setMessage("Режим сна включён. Температура будет поддерживаться автоматически.")
+                .setPositiveButton("Понятно", null)
+                .show();
+    } else {
+        binding.textViewStatus.setText("Статус: обычный режим");
+    }
+});
+
+import androidx.appcompat.app.AlertDialog;
