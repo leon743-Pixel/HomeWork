@@ -1,0 +1,354 @@
+//app/build.gradle.kts//
+
+plugins {
+    id("com.android.application")
+}
+
+android {
+    namespace = "com.example.notes"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "com.example.notes"
+        minSdk = 26
+        targetSdk = 34
+        versionCode = 1
+        versionName = "1.0"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation("androidx.appcompat:appcompat:1.6.1")
+    implementation("com.google.android.material:material:1.11.0")
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("androidx.cardview:cardview:1.0.0")
+    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+}
+
+//app/src/main/AndroidManifest.xml//
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Notes">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+    </application>
+
+</manifest>
+
+//app/src/main/java/com/example/notes/Note.java//
+package com.example.notes;
+
+public class Note {
+    private final String title;
+    private final String description;
+    private final int iconResId;
+
+    public Note(String title, String description, int iconResId) {
+        this.title = title;
+        this.description = description;
+        this.iconResId = iconResId;
+    }
+
+    public String getTitle() { return title; }
+    public String getDescription() { return description; }
+    public int getIconResId() { return iconResId; }
+}
+
+//app/src/main/java/com/example/notes/NoteAdapter.java//
+package com.example.notes;
+
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.util.List;
+
+public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.NoteViewHolder> {
+
+    public interface OnItemClickListener {
+        void onItemClick(Note note, int position);
+    }
+
+    private final List<Note> notes;
+    private final OnItemClickListener listener;
+
+    public NoteAdapter(List<Note> notes, OnItemClickListener listener) {
+        this.notes = notes;
+        this.listener = listener;
+    }
+
+    @NonNull
+    @Override
+    public NoteViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        View view = LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.item_note, parent, false);
+        return new NoteViewHolder(view);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull NoteViewHolder holder, int position) {
+        Note note = notes.get(position);
+        holder.icon.setImageResource(note.getIconResId());
+        holder.title.setText(note.getTitle());
+        holder.description.setText(note.getDescription());
+
+        holder.itemView.setOnClickListener(v -> {
+            if (listener != null) {
+                int pos = holder.getBindingAdapterPosition();
+                if (pos != RecyclerView.NO_POSITION) {
+                    listener.onItemClick(notes.get(pos), pos);
+                }
+            }
+        });
+    }
+
+    @Override
+    public int getItemCount() {
+        return notes.size();
+    }
+
+    static class NoteViewHolder extends RecyclerView.ViewHolder {
+        ImageView icon;
+        TextView title;
+        TextView description;
+
+        NoteViewHolder(@NonNull View itemView) {
+            super(itemView);
+            icon = itemView.findViewById(R.id.ivIcon);
+            title = itemView.findViewById(R.id.tvTitle);
+            description = itemView.findViewById(R.id.tvDescription);
+        }
+    }
+}
+
+
+//app/src/main/java/com/example/notes/CardSpacingItemDecoration.java//
+package com.example.notes;
+
+import android.graphics.Rect;
+import android.view.View;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
+
+public class CardSpacingItemDecoration extends RecyclerView.ItemDecoration {
+
+    private final int spacing;
+
+    public CardSpacingItemDecoration(int spacing) {
+        this.spacing = spacing;
+    }
+
+    @Override
+    public void getItemOffsets(@NonNull Rect outRect,
+                               @NonNull View view,
+                               @NonNull RecyclerView parent,
+                               @NonNull RecyclerView.State state) {
+        outRect.left = spacing;
+        outRect.right = spacing;
+        outRect.top = spacing;
+        outRect.bottom = spacing;
+    }
+}
+
+//app/src/main/java/com/example/notes/MainActivity.java//
+package com.example.notes;
+
+import android.os.Bundle;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class MainActivity extends AppCompatActivity {
+
+    private RecyclerView recyclerView;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        recyclerView = findViewById(R.id.recyclerView);
+        recyclerView.setLayoutManager(new LinearLayoutManager(this));
+
+        int[] icons = getResources().getIntArray(R.array.notes_icons);
+
+        List<Note> notes = new ArrayList<>();
+        notes.add(new Note("Купить продукты", "Молоко, хлеб, яйца, сыр", icons[0]));
+        notes.add(new Note("Позвонить маме", "Не забыть поздравить с праздником", icons[1]));
+        notes.add(new Note("Встреча в 18:00", "Обсудить проект с командой", icons[2]));
+        notes.add(new Note("Прочитать книгу", "Глава 5-7 вечером", icons[3]));
+        notes.add(new Note("Тренировка", "Пробежка 5 км в парке", icons[4]));
+        notes.add(new Note("Отчёт за квартал", "Подготовить до пятницы", icons[0]));
+
+        NoteAdapter adapter = new NoteAdapter(notes, (note, position) ->
+                Toast.makeText(MainActivity.this,
+                        "Нажата заметка: " + note.getTitle(),
+                        Toast.LENGTH_SHORT).show());
+        recyclerView.setAdapter(adapter);
+
+        int spacing = getResources().getDimensionPixelSize(R.dimen.card_spacing);
+        recyclerView.addItemDecoration(new CardSpacingItemDecoration(spacing));
+    }
+}
+
+
+//app/src/main/res/values/arrays.xml//
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <integer-array name="notes_icons">
+        <item>@android:drawable/ic_menu_agenda</item>
+        <item>@android:drawable/ic_menu_call</item>
+        <item>@android:drawable/ic_menu_my_calendar</item>
+        <item>@android:drawable/ic_menu_edit</item>
+        <item>@android:drawable/ic_menu_compass</item>
+    </integer-array>
+</resources>
+
+
+//app/src/main/res/values/dimens.xml//
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="card_spacing">8dp</dimen>
+    <dimen name="card_corner">12dp</dimen>
+    <dimen name="card_elevation">4dp</dimen>
+</resources>
+
+
+//app/src/main/res/values/strings.xml//
+<resources>
+    <string name="app_name">Notes</string>
+    <string name="icon">иконка</string>
+</resources>
+
+
+//app/src/main/res/values/colors.xml//
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="purple_500">#6200EE</color>
+    <color name="purple_700">#3700B3</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#FF000000</color>
+</resources>
+
+
+//app/src/main/res/values/themes.xml//
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Theme.Notes" parent="Theme.MaterialComponents.DayNight.DarkActionBar" />
+</resources>
+
+
+//app/src/main/res/layout/activity_main.xml//
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F5F5F5">
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recyclerView"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:clipToPadding="false"
+        android:padding="8dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>
+
+
+//app/src/main/res/layout/item_note.xml//
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.cardview.widget.CardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:foreground="?android:attr/selectableItemBackground"
+    android:clickable="true"
+    android:focusable="true"
+    app:cardCornerRadius="@dimen/card_corner"
+    app:cardElevation="@dimen/card_elevation"
+    app:cardUseCompatPadding="true">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="16dp">
+
+        <ImageView
+            android:id="@+id/ivIcon"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:contentDescription="@string/icon"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent" />
+
+        <TextView
+            android:id="@+id/tvTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:text="Заголовок"
+            android:textColor="#212121"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            app:layout_constraintStart_toEndOf="@id/ivIcon"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <TextView
+            android:id="@+id/tvDescription"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="4dp"
+            android:text="Описание"
+            android:textColor="#757575"
+            android:textSize="14sp"
+            app:layout_constraintStart_toEndOf="@id/ivIcon"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/tvTitle" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</androidx.cardview.widget.CardView>
