@@ -1,0 +1,243 @@
+// Note.java — добавить toJson / fromJson//
+package com.example.notes;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.Serializable;
+
+public class Note implements Serializable {
+    private int id;
+    private String title;
+    private String description;
+    private int iconResId;
+
+    public Note(int id, String title, String description, int iconResId) {
+        this.id = id;
+        this.title = title;
+        this.description = description;
+        this.iconResId = iconResId;
+    }
+
+    public int getId() { return id; }
+    public String getTitle() { return title; }
+    public String getDescription() { return description; }
+    public int getIconResId() { return iconResId; }
+
+    public void setId(int id) { this.id = id; }
+    public void setTitle(String title) { this.title = title; }
+    public void setDescription(String description) { this.description = description; }
+    public void setIconResId(int iconResId) { this.iconResId = iconResId; }
+
+    // POJO → JSON
+    public JSONObject toJson() throws JSONException {
+        JSONObject o = new JSONObject();
+        o.put("id", id);
+        o.put("title", title);
+        o.put("description", description);
+        o.put("icon", iconResId);
+        return o;
+    }
+
+    // JSON → POJO
+    public static Note fromJson(JSONObject o) throws JSONException {
+        return new Note(
+                o.getInt("id"),
+                o.getString("title"),
+                o.getString("description"),
+                o.getInt("icon")
+        );
+    }
+}
+
+//Новый класс NoteStorage.java//
+
+package com.example.notes;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class NoteStorage {
+
+    private static final String PREFS_NAME = "notes_prefs";
+    private static final String KEY_NOTES = "notes_json";
+    private static final String KEY_NEXT_ID = "next_id";
+
+    private final SharedPreferences prefs;
+
+    public NoteStorage(Context context) {
+        prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+    }
+
+    public void saveNotes(List<Note> notes) {
+        JSONArray arr = new JSONArray();
+        for (Note n : notes) {
+            try {
+                arr.put(n.toJson());
+            } catch (JSONException ignored) { }
+        }
+        prefs.edit().putString(KEY_NOTES, arr.toString()).apply();
+    }
+
+    public List<Note> loadNotes() {
+        List<Note> result = new ArrayList<>();
+        String json = prefs.getString(KEY_NOTES, null);
+        if (json == null) return result;
+        try {
+            JSONArray arr = new JSONArray(json);
+            for (int i = 0; i < arr.length(); i++) {
+                result.add(Note.fromJson(arr.getJSONObject(i)));
+            }
+        } catch (JSONException ignored) { }
+        return result;
+    }
+
+    public int getNextId() {
+        return prefs.getInt(KEY_NEXT_ID, 1);
+    }
+
+    public void setNextId(int nextId) {
+        prefs.edit().putInt(KEY_NEXT_ID, nextId).apply();
+    }
+}
+
+//MainActivity.java//
+package com.example.notes;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Bundle;
+import android.widget.Toast;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.floatingactionbutton.FloatingActionButton;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class MainActivity extends AppCompatActivity {
+
+    private RecyclerView recyclerView;
+    private NoteAdapter adapter;
+    private final List<Note> notes = new ArrayList<>();
+    private NoteStorage storage;
+    private int nextId;
+
+    private ActivityResultLauncher<Intent> editLauncher;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        storage = new NoteStorage(this);
+        nextId = storage.getNextId();
+
+        recyclerView = findViewById(R.id.recyclerView);
+        recyclerView.setLayoutManager(new LinearLayoutManager(this));
+
+        notes.addAll(storage.loadNotes());
+
+        if (notes.isEmpty()) {
+            int[] icons = getResources().getIntArray(R.array.notes_icons);
+            notes.add(new Note(nextId++, "Купить продукты", "Молоко, хлеб, яйца, сыр", icons[0]));
+            notes.add(new Note(nextId++, "Позвонить маме", "Не забыть поздравить с праздником", icons[1]));
+            notes.add(new Note(nextId++, "Встреча в 18:00", "Обсудить проект с командой", icons[2]));
+            notes.add(new Note(nextId++, "Прочитать книгу", "Глава 5-7 вечером", icons[3]));
+            notes.add(new Note(nextId++, "Тренировка", "Пробежка 5 км в парке", icons[4]));
+            persist();
+        }
+
+        editLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+                        Intent data = result.getData();
+                        Note returned = (Note) data.getSerializableExtra(EditNoteActivity.EXTRA_RESULT_NOTE);
+                        int action = data.getIntExtra(EditNoteActivity.EXTRA_RESULT_ACTION, 0);
+                        if (returned == null) return;
+
+                        if (action == EditNoteActivity.ACTION_SAVED) {
+                            int index = findIndexById(returned.getId());
+                            if (index >= 0) {
+                                notes.set(index, returned);
+                                adapter.notifyItemChanged(index);
+                                Toast.makeText(this, "Заметка обновлена", Toast.LENGTH_SHORT).show();
+                            } else {
+                                notes.add(returned);
+                                adapter.notifyItemInserted(notes.size() - 1);
+                                Toast.makeText(this, "Заметка добавлена", Toast.LENGTH_SHORT).show();
+                            }
+                            if (returned.getId() >= nextId) nextId = returned.getId() + 1;
+                            persist();
+                        }
+                    }
+                });
+
+        adapter = new NoteAdapter(notes,
+                (note, position) -> openEdit(note),
+                new NoteAdapter.OnItemMenuListener() {
+                    @Override
+                    public void onEdit(Note note, int position) {
+                        openEdit(note);
+                    }
+
+                    @Override
+                    public void onDelete(Note note, int position) {
+                        deleteNote(position);
+                    }
+                });
+        recyclerView.setAdapter(adapter);
+
+        int spacing = getResources().getDimensionPixelSize(R.dimen.card_spacing);
+        recyclerView.addItemDecoration(new CardSpacingItemDecoration(spacing));
+
+        FloatingActionButton fab = findViewById(R.id.fabAdd);
+        fab.setOnClickListener(v -> openAdd());
+    }
+
+    private void persist() {
+        storage.saveNotes(notes);
+        storage.setNextId(nextId);
+    }
+
+    private int findIndexById(int id) {
+        for (int i = 0; i < notes.size(); i++) {
+            if (notes.get(i).getId() == id) return i;
+        }
+        return -1;
+    }
+
+    private void openAdd() {
+        Intent intent = new Intent(this, EditNoteActivity.class);
+        intent.putExtra(EditNoteActivity.EXTRA_MODE, EditNoteActivity.MODE_ADD);
+        intent.putExtra("extra_next_id", nextId);
+        editLauncher.launch(intent);
+    }
+
+    private void openEdit(Note note) {
+        Intent intent = new Intent(this, EditNoteActivity.class);
+        intent.putExtra(EditNoteActivity.EXTRA_MODE, EditNoteActivity.MODE_EDIT);
+        intent.putExtra(EditNoteActivity.EXTRA_NOTE, note);
+        editLauncher.launch(intent);
+    }
+
+    private void deleteNote(int position) {
+        if (position < 0 || position >= notes.size()) return;
+        notes.remove(position);
+        adapter.notifyItemRemoved(position);
+        persist();
+        Toast.makeText(this, "Заметка удалена", Toast.LENGTH_SHORT).show();
+    }
+}
