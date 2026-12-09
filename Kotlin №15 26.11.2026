@@ -1,0 +1,229 @@
+//app/build.gradle.kts//
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    id("com.android.application")
+}
+
+android {
+    namespace = "com.example.imagedownloader"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "com.example.imagedownloader"
+        minSdk = 26
+        targetSdk = 34
+        versionCode = 1
+        versionName = "1.0"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("com.google.android.material:material:1.12.0")
+    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+
+    implementation("androidx.viewpager2:viewpager2:1.1.0")
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
+
+    implementation("com.github.bumptech.glide:glide:4.16.0")
+    implementation("com.squareup.picasso:picasso:2.71828")
+    implementation("io.coil-kt:coil:2.7.0")
+}
+
+
+//AndroidManifest.xml//
+xml
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.ImageDownloader"
+        tools:targetApi="31">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+    </application>
+</manifest>
+
+
+//values/styles.xml//
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ImageDownloader" parent="Theme.MaterialComponents.DayNight.DarkActionBar" />
+</resources>
+
+
+//values/strings.xml//
+<resources>
+    <string name="app_name">ImageDownloader</string>
+    <string name="image_desc">Загруженное изображение</string>
+</resources>
+
+
+//layout/activity_main.xml//
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.viewpager2.widget.ViewPager2
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/viewPager"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent" />
+
+
+//layout/fragment_image.xml//
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/imageView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_margin="16dp"
+        android:scaleType="centerCrop"
+        android:contentDescription="@string/image_desc" />
+
+</FrameLayout>
+
+
+//MainActivity.kt//
+package com.example.imagedownloader
+
+import android.os.Bundle
+import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.Fragment
+import androidx.viewpager2.adapter.FragmentStateAdapter
+import androidx.viewpager2.widget.ViewPager2
+
+class MainActivity : AppCompatActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        val viewPager = findViewById<ViewPager2>(R.id.viewPager)
+
+        viewPager.adapter = object : FragmentStateAdapter(this) {
+            override fun getItemCount(): Int = 3
+
+            override fun createFragment(position: Int): Fragment = when (position) {
+                0 -> GlideFragment()
+                1 -> PicassoFragment()
+                else -> CoilFragment()
+            }
+        }
+    }
+}
+
+
+GlideFragment.kt
+kotlin
+package com.example.imagedownloader
+
+import android.os.Bundle
+import android.view.View
+import android.widget.ImageView
+import androidx.fragment.app.Fragment
+import com.bumptech.glide.Glide
+
+class GlideFragment : Fragment(R.layout.fragment_image) {
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        val imageView = view.findViewById<ImageView>(R.id.imageView)
+
+        Glide.with(this)
+            .load("https://picsum.photos/id/1/800/600")
+            .placeholder(android.R.drawable.ic_menu_gallery)
+            .error(android.R.drawable.ic_delete)
+            .into(imageView)
+    }
+}
+
+
+//PicassoFragment.kt//
+package com.example.imagedownloader
+
+import android.os.Bundle
+import android.view.View
+import android.widget.ImageView
+import androidx.fragment.app.Fragment
+import com.squareup.picasso.Picasso
+
+class PicassoFragment : Fragment(R.layout.fragment_image) {
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        val imageView = view.findViewById<ImageView>(R.id.imageView)
+
+        Picasso.get()
+            .load("https://picsum.photos/id/10/800/600")
+            .placeholder(android.R.drawable.ic_menu_gallery)
+            .error(android.R.drawable.ic_delete)
+            .into(imageView)
+    }
+}
+
+
+//CoilFragment.kt//
+package com.example.imagedownloader
+
+import android.os.Bundle
+import android.view.View
+import android.widget.ImageView
+import androidx.fragment.app.Fragment
+import coil.load
+
+class CoilFragment : Fragment(R.layout.fragment_image) {
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        val imageView = view.findViewById<ImageView>(R.id.imageView)
+
+        imageView.load("https://picsum.photos/id/100/800/600") {
+            placeholder(android.R.drawable.ic_menu_gallery)
+            error(android.R.drawable.ic_delete)
+        }
+    }
+}
