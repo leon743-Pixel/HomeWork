@@ -1,0 +1,258 @@
+//app/src/main/AndroidManifest.xml//
+
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Разрешение на отправку уведомлений (Android 13+, API 33+) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Notes">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Notes.Splash">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".EditNoteActivity"
+            android:exported="false"
+            android:label="Заметка" />
+
+    </application>
+
+</manifest>
+
+
+//Создаём NotificationHelper.java в пакете com.example.notes.//
+package com.example.notes;
+
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.content.Context;
+import android.os.Build;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+
+public class NotificationHelper {
+    private static final String CHANNEL_ID = "notes_channel_id";
+    private static final String CHANNEL_NAME = "Заметки";
+    private static final String CHANNEL_DESC = "Уведомления о заметках";
+    private static final int NOTIFICATION_ID = 1001;
+
+    public static void createNotificationChannel(Context context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                    CHANNEL_ID,
+                    CHANNEL_NAME,
+                    NotificationManager.IMPORTANCE_DEFAULT
+            );
+            channel.setDescription(CHANNEL_DESC);
+            NotificationManager manager = context.getSystemService(NotificationManager.class);
+            manager.createNotificationChannel(channel);
+        }
+    }
+
+    public static void showNotification(Context context, String title, String message) {
+        // Проверяем, разрешены ли уведомления
+        if (NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+                    .setSmallIcon(android.R.drawable.ic_dialog_info) // Стандартная иконка
+                    .setContentTitle(title)
+                    .setContentText(message)
+                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .setAutoCancel(true); // Уведомление исчезнет при нажатии
+
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, builder.build());
+        }
+    }
+}
+
+
+//MainActivity.java//
+package com.example.notes;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.widget.Toast;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import androidx.core.splashscreen.SplashScreen;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.floatingactionbutton.FloatingActionButton;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class MainActivity extends AppCompatActivity {
+
+    private RecyclerView recyclerView;
+    private NoteAdapter adapter;
+    private final List<Note> notes = new ArrayList<>();
+    private NoteStorage storage;
+    private int nextId;
+
+    private ActivityResultLauncher<Intent> editLauncher;
+
+    private ActivityResultLauncher<String> requestPermissionLauncher;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        SplashScreen splashScreen = SplashScreen.installSplashScreen(this);
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        NotificationHelper.createNotificationChannel(this);
+
+        requestPermissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestPermission(),
+                isGranted -> {
+                    if (isGranted) {
+                        Toast.makeText(this, "Разрешение на уведомления получено", Toast.LENGTH_SHORT).show();
+                    } else {
+                        Toast.makeText(this, "Без разрешения уведомления не будут приходить", Toast.LENGTH_SHORT).show();
+                    }
+                });
+
+        askNotificationPermission();
+
+        storage = new NoteStorage(this);
+        nextId = storage.getNextId();
+
+        recyclerView = findViewById(R.id.recyclerView);
+        recyclerView.setLayoutManager(new LinearLayoutManager(this));
+
+        notes.addAll(storage.loadNotes());
+
+        if (notes.isEmpty()) {
+            int[] icons = getResources().getIntArray(R.array.notes_icons);
+            notes.add(new Note(nextId++, "Купить продукты", "Молоко, хлеб, яйца, сыр", icons[0]));
+            notes.add(new Note(nextId++, "Позвонить маме", "Не забыть поздравить с праздником", icons[1]));
+            notes.add(new Note(nextId++, "Встреча в 18:00", "Обсудить проект с командой", icons[2]));
+            notes.add(new Note(nextId++, "Прочитать книгу", "Глава 5-7 вечером", icons[3]));
+            notes.add(new Note(nextId++, "Тренировка", "Пробежка 5 км в парке", icons[4]));
+            persist();
+        }
+
+        editLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+                        Intent data = result.getData();
+                        Note returned = (Note) data.getSerializableExtra(EditNoteActivity.EXTRA_RESULT_NOTE);
+                        int action = data.getIntExtra(EditNoteActivity.EXTRA_RESULT_ACTION, 0);
+                        if (returned == null) return;
+
+                        if (action == EditNoteActivity.ACTION_SAVED) {
+                            int index = findIndexById(returned.getId());
+                            if (index >= 0) {
+                                notes.set(index, returned);
+                                adapter.notifyItemChanged(index);
+                                Toast.makeText(this, "Заметка обновлена", Toast.LENGTH_SHORT).show();
+                            } else {
+                                notes.add(returned);
+                                adapter.notifyItemInserted(notes.size() - 1);
+                                Toast.makeText(this, "Заметка добавлена", Toast.LENGTH_SHORT).show();
+                                // Отправляем уведомление о новой заметке
+                                NotificationHelper.showNotification(this, "Новая заметка", returned.getTitle());
+                            }
+                            if (returned.getId() >= nextId) nextId = returned.getId() + 1;
+                            persist();
+                        }
+                    }
+                });
+
+        adapter = new NoteAdapter(notes,
+                (note, position) -> openEdit(note),
+                new NoteAdapter.OnItemMenuListener() {
+                    @Override
+                    public void onEdit(Note note, int position) {
+                        openEdit(note);
+                    }
+
+                    @Override
+                    public void onDelete(Note note, int position) {
+                        deleteNote(position);
+                    }
+                });
+        recyclerView.setAdapter(adapter);
+
+        int spacing = getResources().getDimensionPixelSize(R.dimen.card_spacing);
+        recyclerView.addItemDecoration(new CardSpacingItemDecoration(spacing));
+
+        FloatingActionButton fab = findViewById(R.id.fabAdd);
+        fab.setOnClickListener(v -> openAdd());
+    }
+
+    private void askNotificationPermission() {
+        // Проверяем, нужна ли версия Android 13+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+                    PackageManager.PERMISSION_GRANTED) {
+                // Разрешение уже есть
+            } else if (shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                // Показываем объяснение, почему нужно разрешение (опционально)
+                Toast.makeText(this, "Разрешите уведомления, чтобы не пропустить важные заметки", Toast.LENGTH_LONG).show();
+                requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+            } else {
+                // Запрашиваем разрешение
+                requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+            }
+        }
+    }
+
+    private void persist() {
+        storage.saveNotes(notes);
+        storage.setNextId(nextId);
+    }
+
+    private int findIndexById(int id) {
+        for (int i = 0; i < notes.size(); i++) {
+            if (notes.get(i).getId() == id) return i;
+        }
+        return -1;
+    }
+
+    private void openAdd() {
+        Intent intent = new Intent(this, EditNoteActivity.class);
+        intent.putExtra(EditNoteActivity.EXTRA_MODE, EditNoteActivity.MODE_ADD);
+        intent.putExtra("extra_next_id", nextId);
+        editLauncher.launch(intent);
+    }
+
+    private void openEdit(Note note) {
+        Intent intent = new Intent(this, EditNoteActivity.class);
+        intent.putExtra(EditNoteActivity.EXTRA_MODE, EditNoteActivity.MODE_EDIT);
+        intent.putExtra(EditNoteActivity.EXTRA_NOTE, note);
+        editLauncher.launch(intent);
+    }
+
+    private void deleteNote(int position) {
+        if (position < 0 || position >= notes.size()) return;
+        notes.remove(position);
+        adapter.notifyItemRemoved(position);
+        persist();
+        Toast.makeText(this, "Заметка удалена", Toast.LENGTH_SHORT).show();
+    }
+}
