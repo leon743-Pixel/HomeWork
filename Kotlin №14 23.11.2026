@@ -1,0 +1,281 @@
+//ListItem.kt//
+package com.example.list
+
+sealed class ListItem {
+    abstract val title: String
+    abstract val imageRes: Int
+    abstract val description: String?
+
+    data class Simple(
+        override val title: String,
+        override val imageRes: Int,
+        override val description: String? = null
+    ) : ListItem()
+
+    data class Featured(
+        override val title: String,
+        override val imageRes: Int,
+        override val description: String? = null,
+        var isLiked: Boolean = false
+    ) : ListItem()
+}
+// MyAdapter.kt — с drag & swipe//
+package com.example.list
+
+import android.graphics.Color
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import androidx.recyclerview.widget.RecyclerView
+import com.example.list.databinding.ItemCardFeaturedBinding
+import com.example.list.databinding.ItemCardSimpleBinding
+
+class MyAdapter(
+    private val items: MutableList<ListItem>,
+    private val onLikeClick: (Int) -> Unit
+) : RecyclerView.Adapter<RecyclerView.ViewHolder>(), ItemTouchHelperAdapter {
+
+    companion object {
+        private const val TYPE_SIMPLE = 0
+        private const val TYPE_FEATURED = 1
+    }
+
+    override fun getItemViewType(position: Int): Int = when (items[position]) {
+        is ListItem.Simple -> TYPE_SIMPLE
+        is ListItem.Featured -> TYPE_FEATURED
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        val inflater = LayoutInflater.from(parent.context)
+        return when (viewType) {
+            TYPE_SIMPLE -> SimpleViewHolder(
+                ItemCardSimpleBinding.inflate(inflater, parent, false)
+            )
+            else -> FeaturedViewHolder(
+                ItemCardFeaturedBinding.inflate(inflater, parent, false)
+            )
+        }
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        when (val item = items[position]) {
+            is ListItem.Simple -> (holder as SimpleViewHolder).bind(item)
+            is ListItem.Featured -> (holder as FeaturedViewHolder).bind(item, position)
+        }
+    }
+
+    override fun getItemCount(): Int = items.size
+
+    inner class SimpleViewHolder(
+        private val binding: ItemCardSimpleBinding
+    ) : RecyclerView.ViewHolder(binding.root), ItemTouchHelperViewHolder {
+        fun bind(item: ListItem.Simple) {
+            binding.image.setImageResource(item.imageRes)
+            binding.title.text = item.title
+        }
+
+        override fun onItemSelected() {
+            binding.root.setBackgroundColor(Color.LTGRAY)
+        }
+
+        override fun onItemClear() {
+            binding.root.setBackgroundColor(0)
+        }
+    }
+
+    inner class FeaturedViewHolder(
+        private val binding: ItemCardFeaturedBinding
+    ) : RecyclerView.ViewHolder(binding.root), ItemTouchHelperViewHolder {
+        fun bind(item: ListItem.Featured, position: Int) {
+            binding.image.setImageResource(item.imageRes)
+            binding.title.text = item.title
+            binding.likeIcon.setImageResource(
+                if (item.isLiked) android.R.drawable.btn_star_big_on
+                else android.R.drawable.btn_star_big_off
+            )
+            binding.likeIcon.setOnClickListener { onLikeClick(position) }
+        }
+
+        override fun onItemSelected() {
+            binding.root.setBackgroundColor(Color.LTGRAY)
+        }
+
+        override fun onItemClear() {
+            binding.root.setBackgroundColor(0)
+        }
+    }
+
+    override fun onItemMove(fromPosition: Int, toPosition: Int) {
+        if (fromPosition < toPosition) {
+            for (i in fromPosition until toPosition) {
+                items[i] = items[i + 1].also { items[i + 1] = items[i] }
+            }
+        } else {
+            for (i in fromPosition downTo toPosition + 1) {
+                items[i] = items[i - 1].also { items[i - 1] = items[i] }
+            }
+        }
+        notifyItemMoved(fromPosition, toPosition)
+    }
+
+    override fun onItemDismiss(position: Int) {
+        items.removeAt(position)
+        notifyItemRemoved(position)
+    }
+}
+
+interface ItemTouchHelperAdapter {
+    fun onItemMove(fromPosition: Int, toPosition: Int)
+    fun onItemDismiss(position: Int)
+}
+
+interface ItemTouchHelperViewHolder {
+    fun onItemSelected()
+    fun onItemClear()
+}
+
+//ListFragment.kt — с FAB, drag и swipe//
+package com.example.list
+
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import androidx.fragment.app.Fragment
+import androidx.recyclerview.widget.DividerItemDecoration
+import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.example.list.databinding.FragmentListBinding
+import com.google.android.material.snackbar.Snackbar
+
+class ListFragment : Fragment() {
+
+    private var _binding: FragmentListBinding? = null
+    private val binding get() = _binding!!
+
+    private lateinit var adapter: MyAdapter
+    private val items = mutableListOf<ListItem>()
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        _binding = FragmentListBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        fillData()
+
+        adapter = MyAdapter(items) { position ->
+            val item = items[position] as ListItem.Featured
+            item.isLiked = !item.isLiked
+            adapter.notifyItemChanged(position)
+            Snackbar.make(binding.root, "Лайк: ${item.title}", Snackbar.LENGTH_SHORT).show()
+        }
+
+        binding.recyclerView.layoutManager = LinearLayoutManager(requireContext())
+        binding.recyclerView.addItemDecoration(
+            DividerItemDecoration(requireContext(), LinearLayoutManager.VERTICAL)
+        )
+        binding.recyclerView.adapter = adapter
+
+        ItemTouchHelper(ItemTouchHelperCallback(adapter))
+            .attachToRecyclerView(binding.recyclerView)
+
+        binding.fabAdd.setOnClickListener {
+            val newItem = ListItem.Featured(
+                title = "Новый элемент #${items.size + 1}",
+                imageRes = android.R.drawable.ic_menu_gallery,
+                isLiked = false
+            )
+            items.add(0, newItem)
+            adapter.notifyItemInserted(0)
+            binding.recyclerView.scrollToPosition(0)
+            Snackbar.make(binding.root, "Добавлен элемент", Snackbar.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun fillData() {
+        items.add(ListItem.Featured("Горный пейзаж", android.R.drawable.ic_menu_gallery, "Красивый вид на горы", true))
+        items.add(ListItem.Simple("Лесная тропа", android.R.drawable.ic_menu_gallery, "Тихая тропинка в лесу"))
+        items.add(ListItem.Featured("Закат над морем", android.R.drawable.ic_menu_gallery, "Оранжевое небо и море"))
+        items.add(ListItem.Simple("Городские огни", android.R.drawable.ic_menu_gallery, "Ночной город"))
+        items.add(ListItem.Featured("Северное сияние", android.R.drawable.ic_menu_gallery, "Зелёные сполохи"))
+        items.add(ListItem.Simple("Пустыня", android.R.drawable.ic_menu_gallery, "Жаркое солнце и пески"))
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
+    }
+}
+
+class ItemTouchHelperCallback(
+    private val adapter: MyAdapter
+) : ItemTouchHelper.Callback() {
+
+    override fun isLongPressDragEnabled(): Boolean = true
+    override fun isItemViewSwipeEnabled(): Boolean = true
+
+    override fun getMovementFlags(
+        recyclerView: RecyclerView,
+        viewHolder: RecyclerView.ViewHolder
+    ): Int {
+        val dragFlags = ItemTouchHelper.UP or ItemTouchHelper.DOWN
+        val swipeFlags = ItemTouchHelper.START or ItemTouchHelper.END
+        return makeMovementFlags(dragFlags, swipeFlags)
+    }
+
+    override fun onMove(
+        recyclerView: RecyclerView,
+        source: RecyclerView.ViewHolder,
+        target: RecyclerView.ViewHolder
+    ): Boolean {
+        adapter.onItemMove(source.bindingAdapterPosition, target.bindingAdapterPosition)
+        return true
+    }
+
+    override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
+        adapter.onItemDismiss(viewHolder.bindingAdapterPosition)
+    }
+
+    override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
+        if (actionState != ItemTouchHelper.ACTION_STATE_IDLE) {
+            (viewHolder as? ItemTouchHelperViewHolder)?.onItemSelected()
+        }
+        super.onSelectedChanged(viewHolder, actionState)
+    }
+
+    override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+        super.clearView(recyclerView, viewHolder)
+        (viewHolder as? ItemTouchHelperViewHolder)?.onItemClear()
+    }
+}
+
+//MainActivity.kt//
+package com.example.list
+
+import android.os.Bundle
+import androidx.appcompat.app.AppCompatActivity
+import com.example.list.databinding.ActivityMainBinding
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityMainBinding
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        if (savedInstanceState == null) {
+            supportFragmentManager.beginTransaction()
+                .replace(R.id.fragmentContainer, ListFragment())
+                .commit()
+        }
+    }
+}
