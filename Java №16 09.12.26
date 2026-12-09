@@ -1,0 +1,818 @@
+//app/build.gradle.kts//
+plugins {
+    id("com.android.application")
+}
+
+android {
+    namespace = "com.example.notes"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.example.notes"
+        minSdk = 26
+        targetSdk = 34
+        versionCode = 1
+        versionName = "1.0"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation("androidx.appcompat:appcompat:1.6.1")
+    implementation("com.google.android.material:material:1.11.0")
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("androidx.cardview:cardview:1.0.0")
+    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+    implementation("androidx.core:core-splashscreen:1.2.0")
+}
+
+
+//app/src/main/AndroidManifest.xml//
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Notes">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Notes.Splash">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".EditNoteActivity"
+            android:exported="false"
+            android:label="Заметка" />
+
+    </application>
+
+</manifest>
+
+
+//app/src/main/java/com/example/notes/Note.java//
+package com.example.notes;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.Serializable;
+
+public class Note implements Serializable {
+    private int id;
+    private String title;
+    private String description;
+    private int iconResId;
+
+    public Note(int id, String title, String description, int iconResId) {
+        this.id = id;
+        this.title = title;
+        this.description = description;
+        this.iconResId = iconResId;
+    }
+
+    public int getId() { return id; }
+    public String getTitle() { return title; }
+    public String getDescription() { return description; }
+    public int getIconResId() { return iconResId; }
+
+    public void setId(int id) { this.id = id; }
+    public void setTitle(String title) { this.title = title; }
+    public void setDescription(String description) { this.description = description; }
+    public void setIconResId(int iconResId) { this.iconResId = iconResId; }
+
+    public JSONObject toJson() throws JSONException {
+        JSONObject o = new JSONObject();
+        o.put("id", id);
+        o.put("title", title);
+        o.put("description", description);
+        o.put("icon", iconResId);
+        return o;
+    }
+
+    public static Note fromJson(JSONObject o) throws JSONException {
+        return new Note(
+                o.getInt("id"),
+                o.getString("title"),
+                o.getString("description"),
+                o.getInt("icon")
+        );
+    }
+}
+
+
+
+//app/src/main/java/com/example/notes/NoteStorage.java//
+package com.example.notes;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class NoteStorage {
+
+    private static final String PREFS_NAME = "notes_prefs";
+    private static final String KEY_NOTES = "notes_json";
+    private static final String KEY_NEXT_ID = "next_id";
+
+    private final SharedPreferences prefs;
+
+    public NoteStorage(Context context) {
+        prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+    }
+
+    public void saveNotes(List<Note> notes) {
+        JSONArray arr = new JSONArray();
+        for (Note n : notes) {
+            try {
+                arr.put(n.toJson());
+            } catch (JSONException ignored) { }
+        }
+        prefs.edit().putString(KEY_NOTES, arr.toString()).apply();
+    }
+
+    public List<Note> loadNotes() {
+        List<Note> result = new ArrayList<>();
+        String json = prefs.getString(KEY_NOTES, null);
+        if (json == null) return result;
+        try {
+            JSONArray arr = new JSONArray(json);
+            for (int i = 0; i < arr.length(); i++) {
+                result.add(Note.fromJson(arr.getJSONObject(i)));
+            }
+        } catch (JSONException ignored) { }
+        return result;
+    }
+
+    public int getNextId() {
+        return prefs.getInt(KEY_NEXT_ID, 1);
+    }
+
+    public void setNextId(int nextId) {
+        prefs.edit().putInt(KEY_NEXT_ID, nextId).apply();
+    }
+}
+
+
+//app/src/main/java/com/example/notes/NoteAdapter.java//
+package com.example.notes;
+
+import android.view.LayoutInflater;
+import android.view.Menu;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.appcompat.widget.PopupMenu;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.util.List;
+
+public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.NoteViewHolder> {
+
+    public interface OnItemClickListener {
+        void onItemClick(Note note, int position);
+    }
+
+    public interface OnItemMenuListener {
+        void onEdit(Note note, int position);
+        void onDelete(Note note, int position);
+    }
+
+    private final List<Note> notes;
+    private final OnItemClickListener clickListener;
+    private final OnItemMenuListener menuListener;
+
+    public NoteAdapter(List<Note> notes,
+                       OnItemClickListener clickListener,
+                       OnItemMenuListener menuListener) {
+        this.notes = notes;
+        this.clickListener = clickListener;
+        this.menuListener = menuListener;
+    }
+
+    @NonNull
+    @Override
+    public NoteViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        View view = LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.item_note, parent, false);
+        return new NoteViewHolder(view);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull NoteViewHolder holder, int position) {
+        Note note = notes.get(position);
+        holder.icon.setImageResource(note.getIconResId());
+        holder.title.setText(note.getTitle());
+        holder.description.setText(note.getDescription());
+
+        holder.itemView.setOnClickListener(v -> {
+            int pos = holder.getBindingAdapterPosition();
+            if (pos != RecyclerView.NO_POSITION && clickListener != null) {
+                clickListener.onItemClick(notes.get(pos), pos);
+            }
+        });
+
+        holder.itemView.setOnLongClickListener(v -> {
+            int pos = holder.getBindingAdapterPosition();
+            if (pos == RecyclerView.NO_POSITION) return false;
+            Note current = notes.get(pos);
+
+            PopupMenu popup = new PopupMenu(v.getContext(), v);
+            popup.getMenu().add(Menu.NONE, 1, 1, "Изменить");
+            popup.getMenu().add(Menu.NONE, 2, 2, "Удалить");
+            popup.setOnMenuItemClickListener(item -> {
+                if (item.getItemId() == 1) {
+                    if (menuListener != null) menuListener.onEdit(current, pos);
+                    return true;
+                } else if (item.getItemId() == 2) {
+                    if (menuListener != null) menuListener.onDelete(current, pos);
+                    return true;
+                }
+                return false;
+            });
+            popup.show();
+            return true;
+        });
+    }
+
+    @Override
+    public int getItemCount() {
+        return notes.size();
+    }
+
+    static class NoteViewHolder extends RecyclerView.ViewHolder {
+        ImageView icon;
+        TextView title;
+        TextView description;
+
+        NoteViewHolder(@NonNull View itemView) {
+            super(itemView);
+            icon = itemView.findViewById(R.id.ivIcon);
+            title = itemView.findViewById(R.id.tvTitle);
+            description = itemView.findViewById(R.id.tvDescription);
+        }
+    }
+}
+
+
+
+//app/src/main/java/com/example/notes/CardSpacingItemDecoration.java//
+package com.example.notes;
+
+import android.graphics.Rect;
+import android.view.View;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
+
+public class CardSpacingItemDecoration extends RecyclerView.ItemDecoration {
+
+    private final int spacing;
+
+    public CardSpacingItemDecoration(int spacing) {
+        this.spacing = spacing;
+    }
+
+    @Override
+    public void getItemOffsets(@NonNull Rect outRect,
+                               @NonNull View view,
+                               @NonNull RecyclerView parent,
+                               @NonNull RecyclerView.State state) {
+        outRect.left = spacing;
+        outRect.right = spacing;
+        outRect.top = spacing;
+        outRect.bottom = spacing;
+    }
+}
+
+
+//app/src/main/java/com/example/notes/MainActivity.java//
+package com.example.notes;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Bundle;
+import android.widget.Toast;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.splashscreen.SplashScreen;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.floatingactionbutton.FloatingActionButton;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class MainActivity extends AppCompatActivity {
+
+    private RecyclerView recyclerView;
+    private NoteAdapter adapter;
+    private final List<Note> notes = new ArrayList<>();
+    private NoteStorage storage;
+    private int nextId;
+
+    private ActivityResultLauncher<Intent> editLauncher;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        // 1. SplashScreen ДО super.onCreate()
+        SplashScreen splashScreen = SplashScreen.installSplashScreen(this);
+
+        // 2. Только потом super.onCreate()
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        // 3. Инициализация
+        storage = new NoteStorage(this);
+        nextId = storage.getNextId();
+
+        recyclerView = findViewById(R.id.recyclerView);
+        recyclerView.setLayoutManager(new LinearLayoutManager(this));
+
+        notes.addAll(storage.loadNotes());
+
+        if (notes.isEmpty()) {
+            int[] icons = getResources().getIntArray(R.array.notes_icons);
+            notes.add(new Note(nextId++, "Купить продукты", "Молоко, хлеб, яйца, сыр", icons[0]));
+            notes.add(new Note(nextId++, "Позвонить маме", "Не забыть поздравить с праздником", icons[1]));
+            notes.add(new Note(nextId++, "Встреча в 18:00", "Обсудить проект с командой", icons[2]));
+            notes.add(new Note(nextId++, "Прочитать книгу", "Глава 5-7 вечером", icons[3]));
+            notes.add(new Note(nextId++, "Тренировка", "Пробежка 5 км в парке", icons[4]));
+            persist();
+        }
+
+        editLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+                        Intent data = result.getData();
+                        Note returned = (Note) data.getSerializableExtra(EditNoteActivity.EXTRA_RESULT_NOTE);
+                        int action = data.getIntExtra(EditNoteActivity.EXTRA_RESULT_ACTION, 0);
+                        if (returned == null) return;
+
+                        if (action == EditNoteActivity.ACTION_SAVED) {
+                            int index = findIndexById(returned.getId());
+                            if (index >= 0) {
+                                notes.set(index, returned);
+                                adapter.notifyItemChanged(index);
+                                Toast.makeText(this, "Заметка обновлена", Toast.LENGTH_SHORT).show();
+                            } else {
+                                notes.add(returned);
+                                adapter.notifyItemInserted(notes.size() - 1);
+                                Toast.makeText(this, "Заметка добавлена", Toast.LENGTH_SHORT).show();
+                            }
+                            if (returned.getId() >= nextId) nextId = returned.getId() + 1;
+                            persist();
+                        }
+                    }
+                });
+
+        adapter = new NoteAdapter(notes,
+                (note, position) -> openEdit(note),
+                new NoteAdapter.OnItemMenuListener() {
+                    @Override
+                    public void onEdit(Note note, int position) {
+                        openEdit(note);
+                    }
+
+                    @Override
+                    public void onDelete(Note note, int position) {
+                        deleteNote(position);
+                    }
+                });
+        recyclerView.setAdapter(adapter);
+
+        int spacing = getResources().getDimensionPixelSize(R.dimen.card_spacing);
+        recyclerView.addItemDecoration(new CardSpacingItemDecoration(spacing));
+
+        FloatingActionButton fab = findViewById(R.id.fabAdd);
+        fab.setOnClickListener(v -> openAdd());
+    }
+
+    private void persist() {
+        storage.saveNotes(notes);
+        storage.setNextId(nextId);
+    }
+
+    private int findIndexById(int id) {
+        for (int i = 0; i < notes.size(); i++) {
+            if (notes.get(i).getId() == id) return i;
+        }
+        return -1;
+    }
+
+    private void openAdd() {
+        Intent intent = new Intent(this, EditNoteActivity.class);
+        intent.putExtra(EditNoteActivity.EXTRA_MODE, EditNoteActivity.MODE_ADD);
+        intent.putExtra("extra_next_id", nextId);
+        editLauncher.launch(intent);
+    }
+
+    private void openEdit(Note note) {
+        Intent intent = new Intent(this, EditNoteActivity.class);
+        intent.putExtra(EditNoteActivity.EXTRA_MODE, EditNoteActivity.MODE_EDIT);
+        intent.putExtra(EditNoteActivity.EXTRA_NOTE, note);
+        editLauncher.launch(intent);
+    }
+
+    private void deleteNote(int position) {
+        if (position < 0 || position >= notes.size()) return;
+        notes.remove(position);
+        adapter.notifyItemRemoved(position);
+        persist();
+        Toast.makeText(this, "Заметка удалена", Toast.LENGTH_SHORT).show();
+    }
+}
+
+
+//app/src/main/java/com/example/notes/EditNoteActivity.java//
+package com.example.notes;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.textfield.TextInputEditText;
+
+public class EditNoteActivity extends AppCompatActivity {
+
+    public static final String EXTRA_NOTE = "extra_note";
+    public static final String EXTRA_MODE = "extra_mode";
+    public static final String EXTRA_RESULT_NOTE = "extra_result_note";
+    public static final String EXTRA_RESULT_ACTION = "extra_result_action";
+
+    public static final int MODE_ADD = 1;
+    public static final int MODE_EDIT = 2;
+
+    public static final int ACTION_SAVED = 1;
+    public static final int ACTION_DELETED = 2;
+
+    private TextInputEditText etTitle, etDescription;
+    private int mode;
+    private Note editingNote;
+    private int nextId = -1;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_edit_note);
+
+        etTitle = findViewById(R.id.etTitle);
+        etDescription = findViewById(R.id.etDescription);
+        MaterialButton btnSave = findViewById(R.id.btnSave);
+        MaterialButton btnCancel = findViewById(R.id.btnCancel);
+
+        mode = getIntent().getIntExtra(EXTRA_MODE, MODE_ADD);
+
+        if (mode == MODE_EDIT) {
+            editingNote = (Note) getIntent().getSerializableExtra(EXTRA_NOTE);
+            if (editingNote != null) {
+                etTitle.setText(editingNote.getTitle());
+                etDescription.setText(editingNote.getDescription());
+                setTitle("Редактирование заметки");
+            }
+        } else {
+            nextId = getIntent().getIntExtra("extra_next_id", 1);
+            setTitle("Новая заметка");
+        }
+
+        btnSave.setOnClickListener(v -> saveNote());
+        btnCancel.setOnClickListener(v -> {
+            setResult(RESULT_CANCELED);
+            finish();
+        });
+    }
+
+    private void saveNote() {
+        String title = etTitle.getText() != null ? etTitle.getText().toString().trim() : "";
+        String desc = etDescription.getText() != null ? etDescription.getText().toString().trim() : "";
+
+        if (title.isEmpty()) {
+            Toast.makeText(this, "Введите заголовок", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        Note result;
+        if (mode == MODE_EDIT && editingNote != null) {
+            editingNote.setTitle(title);
+            editingNote.setDescription(desc);
+            result = editingNote;
+        } else {
+            int id = nextId > 0 ? nextId : (int) System.currentTimeMillis();
+            int icon = android.R.drawable.ic_menu_agenda;
+            result = new Note(id, title, desc, icon);
+        }
+
+        Intent data = new Intent();
+        data.putExtra(EXTRA_RESULT_NOTE, result);
+        data.putExtra(EXTRA_RESULT_ACTION, ACTION_SAVED);
+        setResult(RESULT_OK, data);
+        finish();
+    }
+}
+
+//app/src/main/res/values/colors.xml//
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="md_primary">#6750A4</color>
+    <color name="md_on_primary">#FFFFFF</color>
+    <color name="md_primary_container">#EADDFF</color>
+    <color name="md_on_primary_container">#21005D</color>
+
+    <color name="md_secondary">#625B71</color>
+    <color name="md_on_secondary">#FFFFFF</color>
+    <color name="md_secondary_container">#E8DEF8</color>
+    <color name="md_on_secondary_container">#1D192B</color>
+
+    <color name="md_surface">#FFFBFE</color>
+    <color name="md_on_surface">#1C1B1F</color>
+    <color name="md_surface_variant">#E7E0EC</color>
+    <color name="md_on_surface_variant">#49454F</color>
+
+    <color name="md_error">#B3261E</color>
+
+    <color name="ic_launcher_background">#6750A4</color>
+</resources>
+
+
+//app/src/main/res/values/themes.xml//
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <style name="Theme.Notes" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/md_primary</item>
+        <item name="colorOnPrimary">@color/md_on_primary</item>
+        <item name="colorPrimaryContainer">@color/md_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/md_on_primary_container</item>
+        <item name="colorSecondary">@color/md_secondary</item>
+        <item name="colorSurface">@color/md_surface</item>
+        <item name="colorOnSurface">@color/md_on_surface</item>
+        <item name="android:statusBarColor">@color/md_primary</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Theme.Notes.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/md_primary</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/md_primary_container</item>
+        <item name="postSplashScreenTheme">@style/Theme.Notes</item>
+    </style>
+
+</resources>
+
+
+//app/src/main/res/values/arrays.xml//
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <integer-array name="notes_icons">
+        <item>@android:drawable/ic_menu_agenda</item>
+        <item>@android:drawable/ic_menu_call</item>
+        <item>@android:drawable/ic_menu_my_calendar</item>
+        <item>@android:drawable/ic_menu_edit</item>
+        <item>@android:drawable/ic_menu_compass</item>
+    </integer-array>
+</resources>
+
+
+//app/src/main/res/values/dimens.xml//
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="card_spacing">8dp</dimen>
+    <dimen name="card_corner">16dp</dimen>
+    <dimen name="card_elevation">2dp</dimen>
+</resources>
+
+
+app/src/main/res/values/strings.xml
+xml
+<resources>
+    <string name="app_name">Notes</string>
+    <string name="icon">иконка</string>
+</resources>
+
+
+//app/src/main/res/layout/activity_main.xml//
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.coordinatorlayout.widget.CoordinatorLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/md_surface">
+
+    <com.google.android.material.appbar.AppBarLayout
+        android:id="@+id/appBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/md_primary"
+        app:elevation="4dp">
+
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            app:title="Мои заметки"
+            app:titleTextColor="@color/md_on_primary" />
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recyclerView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:padding="8dp"
+        android:paddingBottom="88dp"
+        app:layout_behavior="@string/appbar_scrolling_view_behavior" />
+
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/fabAdd"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_margin="16dp"
+        android:contentDescription="Добавить заметку"
+        android:src="@android:drawable/ic_input_add"
+        app:backgroundTint="@color/md_primary_container"
+        app:tint="@color/md_on_primary_container" />
+
+</androidx.coordinatorlayout.widget.CoordinatorLayout>
+
+
+//app/src/main/res/layout/item_note.xml//
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="4dp"
+    android:clickable="true"
+    android:focusable="true"
+    app:cardBackgroundColor="@color/md_surface_variant"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="2dp"
+    app:rippleColor="@color/md_primary"
+    app:strokeColor="@color/md_primary_container"
+    app:strokeWidth="1dp">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="16dp">
+
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/ivIcon"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/icon"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full"
+            app:strokeColor="@color/md_primary"
+            app:strokeWidth="1dp"
+            app:tint="@color/md_primary" />
+
+        <TextView
+            android:id="@+id/tvTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:text="Заголовок"
+            android:textColor="@color/md_on_surface"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toEndOf="@id/ivIcon"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <TextView
+            android:id="@+id/tvDescription"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="4dp"
+            android:text="Описание"
+            android:textColor="@color/md_on_surface_variant"
+            android:textSize="14sp"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toEndOf="@id/ivIcon"
+            app:layout_constraintTop_toBottomOf="@id/tvTitle" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</com.google.android.material.card.MaterialCardView>
+
+
+//app/src/main/res/layout/activity_edit_note.xml//
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/md_surface"
+    android:padding="16dp">
+
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/tilTitle"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:hint="Заголовок"
+        app:boxCornerRadiusBottomEnd="12dp"
+        app:boxCornerRadiusBottomStart="12dp"
+        app:boxCornerRadiusTopEnd="12dp"
+        app:boxCornerRadiusTopStart="12dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/etTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="text" />
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/tilDescription"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:hint="Описание"
+        app:boxCornerRadiusBottomEnd="12dp"
+        app:boxCornerRadiusBottomStart="12dp"
+        app:boxCornerRadiusTopEnd="12dp"
+        app:boxCornerRadiusTopStart="12dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/tilTitle">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/etDescription"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="top"
+            android:inputType="textMultiLine"
+            android:minLines="3" />
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnSave"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:text="Сохранить"
+        app:cornerRadius="12dp"
+        app:layout_constraintEnd_toStartOf="@id/btnCancel"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/tilDescription" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnCancel"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_marginTop="24dp"
+        android:text="Отмена"
+        app:cornerRadius="12dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toEndOf="@id/btnSave"
+        app:layout_constraintTop_toBottomOf="@id/tilDescription" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>
+
+
