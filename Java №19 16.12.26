@@ -1,0 +1,615 @@
+//app/build.gradle.kts//
+plugins {
+    id("com.android.application")
+}
+
+android {
+    namespace = "com.example.notes"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.example.notes"
+        minSdk = 26
+        targetSdk = 34
+        versionCode = 1
+        versionName = "1.0"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation("androidx.core:core-splashscreen:1.2.0")
+    implementation("androidx.appcompat:appcompat:1.6.1")
+    implementation("com.google.android.material:material:1.11.0")
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
+    implementation("androidx.cardview:cardview:1.0.0")
+    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+
+    // MVVM: ViewModel + LiveData + Lifecycle
+    implementation("androidx.lifecycle:lifecycle-viewmodel:2.7.0")
+    implementation("androidx.lifecycle:lifecycle-livedata:2.7.0")
+    implementation("androidx.lifecycle:lifecycle-runtime:2.7.0")
+}
+
+
+//Note.java//
+package com.example.notes;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.Serializable;
+
+public class Note implements Serializable {
+    private int id;
+    private String title;
+    private String description;
+    private int iconResId;
+    private boolean done;
+
+    public Note(int id, String title, String description, int iconResId) {
+        this.id = id;
+        this.title = title;
+        this.description = description;
+        this.iconResId = iconResId;
+        this.done = false;
+    }
+
+    public int getId() { return id; }
+    public String getTitle() { return title; }
+    public String getDescription() { return description; }
+    public int getIconResId() { return iconResId; }
+    public boolean isDone() { return done; }
+
+    public void setId(int id) { this.id = id; }
+    public void setTitle(String title) { this.title = title; }
+    public void setDescription(String description) { this.description = description; }
+    public void setIconResId(int iconResId) { this.iconResId = iconResId; }
+    public void setDone(boolean done) { this.done = done; }
+
+    public JSONObject toJson() throws JSONException {
+        JSONObject o = new JSONObject();
+        o.put("id", id);
+        o.put("title", title);
+        o.put("description", description);
+        o.put("icon", iconResId);
+        o.put("done", done);
+        return o;
+    }
+
+    public static Note fromJson(JSONObject o) throws JSONException {
+        Note note = new Note(
+                o.getInt("id"),
+                o.getString("title"),
+                o.getString("description"),
+                o.getInt("icon")
+        );
+        note.setDone(o.optBoolean("done", false));
+        return note;
+    }
+}
+
+//NotesViewModel.java (новый файл)//
+package com.example.notes;
+
+import android.app.Application;
+import android.util.Log;
+
+import androidx.annotation.NonNull;
+import androidx.lifecycle.AndroidViewModel;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class NotesViewModel extends AndroidViewModel {
+
+    private static final String TAG = "NotesVM";
+
+    private final NoteStorage storage;
+    private final MutableLiveData<List<Note>> notesLiveData = new MutableLiveData<>();
+    private int nextId;
+
+    public NotesViewModel(@NonNull Application application) {
+        super(application);
+        storage = new NoteStorage(application);
+        nextId = storage.getNextId();
+        loadNotes();
+    }
+
+    public LiveData<List<Note>> getNotes() {
+        return notesLiveData;
+    }
+
+    public int getNextId() {
+        return nextId;
+    }
+
+    private void loadNotes() {
+        List<Note> loaded = storage.loadNotes();
+
+        if (loaded.isEmpty()) {
+            int[] icons = getApplication().getResources().getIntArray(R.array.notes_icons);
+            loaded.add(new Note(nextId++, "Купить продукты", "Молоко, хлеб, яйца, сыр", icons[0]));
+            loaded.add(new Note(nextId++, "Позвонить маме", "Не забыть поздравить с праздником", icons[1]));
+            loaded.add(new Note(nextId++, "Встреча в 18:00", "Обсудить проект с командой", icons[2]));
+            loaded.add(new Note(nextId++, "Прочитать книгу", "Глава 5-7 вечером", icons[3]));
+            loaded.add(new Note(nextId++, "Тренировка", "Пробежка 5 км в парке", icons[4]));
+            persist(loaded);
+        }
+
+        Log.d(TAG, "loadNotes: size=" + loaded.size());
+        notesLiveData.setValue(loaded);
+    }
+
+    public boolean upsertNote(Note note) {
+        List<Note> current = new ArrayList<>(notesLiveData.getValue());
+        int index = findIndexById(current, note.getId());
+        boolean updated = index >= 0;
+
+        if (updated) {
+            current.set(index, note);
+        } else {
+            current.add(note);
+        }
+
+        if (note.getId() >= nextId) {
+            nextId = note.getId() + 1;
+        }
+
+        persist(current);
+        notesLiveData.setValue(current);
+        Log.d(TAG, "upsertNote: id=" + note.getId() + " updated=" + updated);
+        return updated;
+    }
+
+    public void deleteNote(int position) {
+        List<Note> current = new ArrayList<>(notesLiveData.getValue());
+        if (position < 0 || position >= current.size()) {
+            Log.d(TAG, "deleteNote: invalid pos=" + position);
+            return;
+        }
+        current.remove(position);
+        persist(current);
+        notesLiveData.setValue(current);
+        Log.d(TAG, "deleteNote: pos=" + position);
+    }
+
+    public void toggleDone(int position) {
+        List<Note> current = new ArrayList<>(notesLiveData.getValue());
+        if (position < 0 || position >= current.size()) {
+            Log.d(TAG, "toggleDone: invalid pos=" + position);
+            return;
+        }
+        Note note = current.get(position);
+        note.setDone(!note.isDone());
+        Log.d(TAG, "toggleDone: pos=" + position
+                + " id=" + note.getId()
+                + " done=" + note.isDone());
+        persist(current);
+        notesLiveData.setValue(current);
+    }
+
+    public void toggleDoneById(int id) {
+        List<Note> current = new ArrayList<>(notesLiveData.getValue());
+        for (int i = 0; i < current.size(); i++) {
+            if (current.get(i).getId() == id) {
+                Note note = current.get(i);
+                note.setDone(!note.isDone());
+                Log.d(TAG, "toggleDoneById: id=" + id + " done=" + note.isDone());
+                persist(current);
+                notesLiveData.setValue(current);
+                return;
+            }
+        }
+        Log.d(TAG, "toggleDoneById: id=" + id + " not found");
+    }
+
+    private int findIndexById(List<Note> list, int id) {
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i).getId() == id) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private void persist(List<Note> notes) {
+        storage.saveNotes(notes);
+        storage.setNextId(nextId);
+    }
+}
+
+//NoteAdapter.java//
+package com.example.notes;
+
+import android.graphics.Paint;
+import android.util.Log;
+import android.view.LayoutInflater;
+import android.view.Menu;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.appcompat.widget.PopupMenu;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.util.List;
+
+public class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.NoteViewHolder> {
+
+    private static final String TAG = "NoteAdapter";
+
+    public interface OnItemClickListener {
+        void onItemClick(Note note, int position);
+    }
+
+    public interface OnItemMenuListener {
+        void onEdit(Note note, int position);
+        void onDelete(Note note, int position);
+        void onToggleDone(Note note, int position);
+    }
+
+    private List<Note> notes;
+    private final OnItemClickListener clickListener;
+    private final OnItemMenuListener menuListener;
+
+    public NoteAdapter(List<Note> notes,
+                       OnItemClickListener clickListener,
+                       OnItemMenuListener menuListener) {
+        this.notes = notes;
+        this.clickListener = clickListener;
+        this.menuListener = menuListener;
+    }
+
+    public void submitList(List<Note> newNotes) {
+        Log.d(TAG, "submitList: oldSize=" + notes.size() + " newSize=" + newNotes.size());
+        if (newNotes.size() > notes.size()) {
+            int addedCount = newNotes.size() - notes.size();
+            this.notes = newNotes;
+            notifyItemRangeInserted(notes.size() - addedCount, addedCount);
+        } else {
+            this.notes = newNotes;
+            notifyDataSetChanged();
+        }
+    }
+
+    @NonNull
+    @Override
+    public NoteViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        View view = LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.item_note, parent, false);
+        return new NoteViewHolder(view);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull NoteViewHolder holder, int position) {
+        Note note = notes.get(position);
+        holder.icon.setImageResource(note.getIconResId());
+        holder.title.setText(note.getTitle());
+        holder.description.setText(note.getDescription());
+
+        Log.d(TAG, "onBind: pos=" + position + " id=" + note.getId() + " done=" + note.isDone());
+
+        if (note.isDone()) {
+            holder.title.setPaintFlags(holder.title.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+            holder.description.setPaintFlags(holder.description.getPaintFlags() | Paint.STRIKE_THRU_TEXT_FLAG);
+            holder.itemView.setAlpha(0.5f);
+        } else {
+            holder.title.setPaintFlags(holder.title.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG);
+            holder.description.setPaintFlags(holder.description.getPaintFlags() & ~Paint.STRIKE_THRU_TEXT_FLAG);
+            holder.itemView.setAlpha(1f);
+        }
+
+        holder.itemView.setOnClickListener(v -> {
+            int pos = holder.getBindingAdapterPosition();
+            if (pos != RecyclerView.NO_POSITION && clickListener != null) {
+                clickListener.onItemClick(notes.get(pos), pos);
+            }
+        });
+
+        holder.itemView.setOnLongClickListener(v -> {
+            int pos = holder.getBindingAdapterPosition();
+            if (pos == RecyclerView.NO_POSITION) return false;
+            Note current = notes.get(pos);
+
+            Log.d(TAG, "longClick: pos=" + pos + " id=" + current.getId());
+
+            PopupMenu popup = new PopupMenu(v.getContext(), v);
+            popup.getMenu().add(Menu.NONE, 1, 1, "Изменить");
+            popup.getMenu().add(Menu.NONE, 2, 2, current.isDone() ? "Снять отметку" : "Отметить выполненной");
+            popup.getMenu().add(Menu.NONE, 3, 3, "Удалить");
+            popup.setOnMenuItemClickListener(item -> {
+                Log.d(TAG, "menuClick: itemId=" + item.getItemId() + " pos=" + pos);
+                if (item.getItemId() == 1) {
+                    if (menuListener != null) menuListener.onEdit(current, pos);
+                    return true;
+                } else if (item.getItemId() == 2) {
+                    if (menuListener != null) menuListener.onToggleDone(current, pos);
+                    return true;
+                } else if (item.getItemId() == 3) {
+                    if (menuListener != null) menuListener.onDelete(current, pos);
+                    return true;
+                }
+                return false;
+            });
+            popup.show();
+            return true;
+        });
+    }
+
+    @Override
+    public int getItemCount() {
+        return notes.size();
+    }
+
+    static class NoteViewHolder extends RecyclerView.ViewHolder {
+        ImageView icon;
+        TextView title;
+        TextView description;
+
+        NoteViewHolder(@NonNull View itemView) {
+            super(itemView);
+            icon = itemView.findViewById(R.id.ivIcon);
+            title = itemView.findViewById(R.id.tvTitle);
+            description = itemView.findViewById(R.id.tvDescription);
+        }
+    }
+}
+
+
+//MainActivity.java//
+package com.example.notes;
+
+import android.Manifest;
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.util.Log;
+import android.view.animation.DecelerateInterpolator;
+import android.widget.Toast;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import androidx.core.splashscreen.SplashScreen;
+import androidx.lifecycle.ViewModelProvider;
+import androidx.recyclerview.widget.DefaultItemAnimator;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.floatingactionbutton.FloatingActionButton;
+
+import java.util.ArrayList;
+
+public class MainActivity extends AppCompatActivity {
+
+    private static final String TAG = "MainActivity";
+
+    private RecyclerView recyclerView;
+    private NoteAdapter adapter;
+    private NotesViewModel viewModel;
+
+    private ActivityResultLauncher<Intent> editLauncher;
+    private ActivityResultLauncher<String> requestPermissionLauncher;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        SplashScreen.installSplashScreen(this);
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        NotificationHelper.createNotificationChannel(this);
+
+        requestPermissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestPermission(),
+                isGranted -> {
+                    if (isGranted) {
+                        Toast.makeText(this, "Разрешение на уведомления получено", Toast.LENGTH_SHORT).show();
+                    } else {
+                        Toast.makeText(this, "Без разрешения уведомления не будут приходить", Toast.LENGTH_SHORT).show();
+                    }
+                });
+
+        askNotificationPermission();
+
+        viewModel = new ViewModelProvider(this).get(NotesViewModel.class);
+        Log.d(TAG, "viewModel created: " + viewModel.hashCode());
+
+        recyclerView = findViewById(R.id.recyclerView);
+        recyclerView.setLayoutManager(new LinearLayoutManager(this));
+
+        // Анимация появления элементов RecyclerView
+        recyclerView.setItemAnimator(new DefaultItemAnimator() {
+            @Override
+            public boolean animateAdd(RecyclerView.ViewHolder holder) {
+                holder.itemView.setTranslationY(holder.itemView.getHeight());
+                holder.itemView.setAlpha(0f);
+
+                holder.itemView.animate()
+                        .translationY(0f)
+                        .alpha(1f)
+                        .setDuration(300)
+                        .setInterpolator(new DecelerateInterpolator())
+                        .setListener(new AnimatorListenerAdapter() {
+                            @Override
+                            public void onAnimationEnd(Animator animation) {
+                                dispatchAddFinished(holder);
+                            }
+                        })
+                        .start();
+
+                return true;
+            }
+        });
+
+        editLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
+                        Intent data = result.getData();
+                        Note returned = (Note) data.getSerializableExtra(EditNoteActivity.EXTRA_RESULT_NOTE);
+                        int action = data.getIntExtra(EditNoteActivity.EXTRA_RESULT_ACTION, 0);
+                        if (returned == null) return;
+
+                        if (action == EditNoteActivity.ACTION_SAVED) {
+                            boolean updated = viewModel.upsertNote(returned);
+                            if (updated) {
+                                Toast.makeText(this, "Заметка обновлена", Toast.LENGTH_SHORT).show();
+                            } else {
+                                Toast.makeText(this, "Заметка добавлена", Toast.LENGTH_SHORT).show();
+                                NotificationHelper.showNotification(this, "Новая заметка", returned.getTitle());
+                            }
+                        }
+                    }
+                });
+
+        adapter = new NoteAdapter(new ArrayList<>(),
+                (note, position) -> openEdit(note),
+                new NoteAdapter.OnItemMenuListener() {
+                    @Override
+                    public void onEdit(Note note, int position) {
+                        openEdit(note);
+                    }
+
+                    @Override
+                    public void onDelete(Note note, int position) {
+                        viewModel.deleteNote(position);
+                        Toast.makeText(MainActivity.this, "Заметка удалена", Toast.LENGTH_SHORT).show();
+                    }
+
+                    @Override
+                    public void onToggleDone(Note note, int position) {
+                        Log.d(TAG, "onToggleDone: id=" + note.getId()
+                                + " pos=" + position + " wasDone=" + note.isDone());
+                        boolean wasDone = note.isDone();
+                        viewModel.toggleDone(position);
+                        Toast.makeText(MainActivity.this,
+                                wasDone ? "Отметка снята" : "Заметка выполнена",
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
+        recyclerView.setAdapter(adapter);
+
+        viewModel.getNotes().observe(this, notes -> {
+            Log.d(TAG, "observe: size=" + notes.size());
+            adapter.submitList(notes);
+        });
+
+        int spacing = getResources().getDimensionPixelSize(R.dimen.card_spacing);
+        recyclerView.addItemDecoration(new CardSpacingItemDecoration(spacing));
+
+        FloatingActionButton fab = findViewById(R.id.fabAdd);
+        fab.setOnClickListener(v -> openAdd());
+    }
+
+    private void askNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+                    PackageManager.PERMISSION_GRANTED) {
+                // уже есть
+            } else if (shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                Toast.makeText(this, "Разрешите уведомления, чтобы не пропустить важные заметки", Toast.LENGTH_LONG).show();
+                requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+            } else {
+                requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+            }
+        }
+    }
+
+    private void openAdd() {
+        Intent intent = new Intent(this, EditNoteActivity.class);
+        intent.putExtra(EditNoteActivity.EXTRA_MODE, EditNoteActivity.MODE_ADD);
+        intent.putExtra("extra_next_id", viewModel.getNextId());
+        editLauncher.launch(intent);
+    }
+
+    private void openEdit(Note note) {
+        Intent intent = new Intent(this, EditNoteActivity.class);
+        intent.putExtra(EditNoteActivity.EXTRA_MODE, EditNoteActivity.MODE_EDIT);
+        intent.putExtra(EditNoteActivity.EXTRA_NOTE, note);
+        editLauncher.launch(intent);
+    }
+}
+
+//item_note.xml//
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="4dp"
+    app:cardBackgroundColor="@color/md_surface_variant"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="2dp"
+    app:rippleColor="@color/md_primary"
+    app:strokeColor="@color/md_primary_container"
+    app:strokeWidth="0dp">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="16dp">
+
+        <com.google.android.material.imageview.ShapeableImageView
+            android:id="@+id/ivIcon"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/icon"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full"
+            app:strokeColor="@color/md_primary"
+            app:strokeWidth="1dp"
+            app:tint="@color/md_primary" />
+
+        <TextView
+            android:id="@+id/tvTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:text="Заголовок"
+            android:textColor="@color/md_on_surface"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toEndOf="@id/ivIcon"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <TextView
+            android:id="@+id/tvDescription"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="4dp"
+            android:text="Описание"
+            android:textColor="@color/md_on_surface_variant"
+            android:textSize="14sp"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toEndOf="@id/ivIcon"
+            app:layout_constraintTop_toBottomOf="@id/tvTitle" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</com.google.android.material.card.MaterialCardView>
