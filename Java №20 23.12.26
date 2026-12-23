@@ -1,0 +1,41 @@
+# Notes — быстрые заметки с напоминаниями
+
+Создаёт, редактирует и отмечает выполненные заметки, сохраняет их локально и напоминает уведомлением.
+
+## Скриншоты
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/main.png" width="220" alt="Список заметок"></td>
+    <td><img src="docs/screenshots/edit.png" width="220" alt="Редактирование"></td>
+    <td><img src="docs/screenshots/empty.png" width="220" alt="Пустой экран"></td>
+  </tr>
+</table>
+
+## Возможности
+
+- Показывает список заметок в RecyclerView с карточками Material 3.
+- Создаёт новую заметку и редактирует существующую.
+- Отмечает заметку как выполненную (чекбокс).
+- Сохраняет заметки локально в JSON.
+- Отправляет локальные уведомления-напоминания.
+- Поддерживает тёмную/светлую тему (Theme.Material3.DayNight).
+- Показывает SplashScreen при запуске.
+
+## Стек
+
+- Java 17
+- XML / ViewBinding не используется (findViewById), RecyclerView 1.3.2, CardView 1.0.0, ConstraintLayout 2.1.4
+- Material Components 1.11.0 (Material 3)
+- Lifecycle ViewModel + LiveData 2.7.0
+- SplashScreen 1.2.0
+- Gradle 9.4.1, AGP 9.0
+- minSdk 26, targetSdk 34, compileSdk 35
+
+## Как запустить
+
+1. Открыть проект в Android Studio (JDK 17).
+2. Запустить эмулятор или подключить устройство (Android 8.0+).
+3. Нажать Run (или `./gradlew installDebug`).
+
+## Структура проекта
