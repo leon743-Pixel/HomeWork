@@ -39,3 +39,28 @@
 3. Нажать Run (или `./gradlew installDebug`).
 
 ## Структура проекта
+```
+app/src/main/java/com/example/notes/
+  MainActivity.java              — Список заметок
+  EditNoteActivity.java          — Создание/редактирование
+  Note.java                      — Модель (id, title, description, icon, done)
+  NoteAdapter.java               — RecyclerView.Adapter
+  CardSpacingItemDecoration.java — Отступы карточек
+  NotesViewModel.java            — ViewModel + LiveData
+  NoteStorage.java               — Локальное сохранение (JSON)
+  NotificationHelper.java        — Локальные уведомления
+
+res/values/colors.xml, themes.xml, strings.xml
+```
+
+
+## Тесты
+
+- Тесты в проекте отсутствуют (JUnit и Espresso не добавлены).
+- Ручная проверка: список, создание, редактирование, отметка «выполнено», уведомление, перезапуск с сохранением.
+
+## Известные ограничения
+
+- Нет облачной синхронизации — данные только локально.
+- Нет поиска и фильтрации по заметкам.
+- Уведомления локальные, без точного планирования на сервере.
