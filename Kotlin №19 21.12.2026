@@ -1,0 +1,251 @@
+//app/build.gradle.kts//
+plugins {
+    id("com.android.application")
+}
+
+android {
+    namespace = "com.example.weather"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.example.weather"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        viewBinding = true
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("com.google.android.material:material:1.12.0")
+    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+
+    implementation("androidx.navigation:navigation-fragment-ktx:2.7.7")
+    implementation("androidx.navigation:navigation-ui-ktx:2.7.7")
+    implementation("androidx.core:core-splashscreen:1.2.0")
+
+    testImplementation("junit:junit:4.13.2")
+
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
+    androidTestImplementation("androidx.test:core-ktx:1.5.0")
+    androidTestImplementation("androidx.test:runner:1.5.2")
+    androidTestImplementation("androidx.test:rules:1.5.0")
+    androidTestImplementation("androidx.test.espresso:espresso-contrib:3.6.1")
+    androidTestImplementation("androidx.fragment:fragment-testing:1.7.1")
+}
+
+//app/src/main/java/com/example/weather/util/WeatherUtils.kt//
+package com.example.weather.util
+
+object WeatherUtils {
+
+    fun formatTemperature(celsius: Double): String = "${celsius.toInt()}°"
+
+    fun describeCondition(code: Int): String = when (code) {
+        0         -> "Ясно"
+        1, 2, 3   -> "Облачно"
+        in 45..48 -> "Туман"
+        in 51..57 -> "Морось"
+        in 61..67 -> "Дождь"
+        in 71..77 -> "Снег"
+        in 80..82 -> "Ливень"
+        in 85..86 -> "Снегопад"
+        in 95..99 -> "Гроза"
+        else      -> "Неизвестно"
+    }
+}
+
+//app/src/test/java/com/example/weather/WeatherUtilsTest.kt//
+package com.example.weather
+
+import com.example.weather.data.Cities
+import com.example.weather.util.WeatherUtils
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WeatherUtilsTest {
+
+    @Test
+    fun formatTemperature_positive_dropsFraction() {
+        assertEquals("21°", WeatherUtils.formatTemperature(21.4))
+    }
+
+    @Test
+    fun formatTemperature_negative_dropsFraction() {
+        assertEquals("-5°", WeatherUtils.formatTemperature(-5.2))
+    }
+
+    @Test
+    fun formatTemperature_zero() {
+        assertEquals("0°", WeatherUtils.formatTemperature(0.0))
+    }
+
+    @Test
+    fun describeCondition_clear() {
+        assertEquals("Ясно", WeatherUtils.describeCondition(0))
+    }
+
+    @Test
+    fun describeCondition_cloudy() {
+        assertEquals("Облачно", WeatherUtils.describeCondition(2))
+    }
+
+    @Test
+    fun describeCondition_rain() {
+        assertEquals("Дождь", WeatherUtils.describeCondition(61))
+    }
+
+    @Test
+    fun describeCondition_snow() {
+        assertEquals("Снег", WeatherUtils.describeCondition(73))
+    }
+
+    @Test
+    fun describeCondition_unknownCode() {
+        assertEquals("Неизвестно", WeatherUtils.describeCondition(-1))
+    }
+
+    @Test
+    fun cities_allAreValid() {
+        assertTrue(Cities.ALL.isNotEmpty())
+        Cities.ALL.forEach { city ->
+            assertTrue(city.name.isNotBlank())
+            assertTrue(city.latitude in -90.0..90.0)
+            assertTrue(city.longitude in -180.0..180.0)
+        }
+    }
+}
+
+//app/src/androidTest/java/com/example/weather/MainActivityNavigationTest.kt//
+
+package com.example.weather
+
+import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withId
+import androidx.test.espresso.matcher.ViewMatchers.withText
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.hamcrest.Matchers.allOf
+import org.hamcrest.Matchers.containsString
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class MainActivityNavigationTest {
+
+    @Test
+    fun navigate_today_to_cities_to_details() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+
+            // 1. Стартовый экран — TodayFragment
+            onView(withId(R.id.tvCity))
+                .check(matches(withText("Санкт-Петербург")))
+            onView(withId(R.id.tvTemp))
+                .check(matches(isDisplayed()))
+
+            // 2. Клик по пункту меню «Города»
+            onView(
+                allOf(
+                    withId(R.id.citiesFragment),
+                    isDescendantOfA(withId(R.id.bottom_nav))
+                )
+            ).perform(click())
+
+            // 3. Открылся CitiesFragment
+            onView(withId(R.id.tvCities))
+                .check(matches(isDisplayed()))
+            onView(withId(R.id.tvCities))
+                .check(matches(withText(containsString("Санкт-Петербург"))))
+            onView(withId(R.id.tvCities))
+                .check(matches(withText(containsString("Москва"))))
+
+            // 4. Клик по tvCities → DetailsFragment
+            onView(withId(R.id.tvCities)).perform(click())
+
+            // 5. Проверяем детали
+            onView(withId(R.id.tvDetailsTitle))
+                .check(matches(withText("Детали: Санкт-Петербург")))
+            onView(withId(R.id.tvDetailsBody))
+                .check(matches(isDisplayed()))
+        }
+    }
+}
+
+//README.md//
+
+# Weather — погода для Санкт-Петербурга и Москвы
+
+Показывает погоду и координаты двух городов с навигацией между экранами.
+
+## Скриншоты
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/today.png" width="220" alt="Погода"></td>
+    <td><img src="docs/screenshots/cities.png" width="220" alt="Города"></td>
+    <td><img src="docs/screenshots/details.png" width="220" alt="Детали"></td>
+  </tr>
+</table>
+
+## Возможности
+
+- Показывает город и погоду на стартовом экране.
+- Перечисляет доступные города (Санкт-Петербург, Москва).
+- Открывает детали города по клику: имя и координаты.
+- Переключает экраны через нижнее меню: Погода, Города, Детали, Карта.
+- Форматирует температуру и расшифровывает коды погоды WMO.
+- Показывает заглушку карты под будущую интеграцию.
+
+## Стек
+
+- Kotlin 1.9+
+- XML / ViewBinding
+- AndroidX AppCompat 1.7.0
+- Material Components 1.12.0
+- Navigation Component 2.7.7
+- ConstraintLayout 2.1.4
+- SplashScreen 1.2.0
+- JUnit 4.13.2, Espresso 3.6.1
+- minSdk 26, targetSdk/compileSdk 35
+
+## Как запустить
+
+1. Открыть проект в Android Studio (JDK 17).
+2. Запустить эмулятор или подключить устройство (Android 8.0+).
+3. Выполнить `./gradlew installDebug` (или кнопка Run).
+
+## Структура проекта
