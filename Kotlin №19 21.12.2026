@@ -205,8 +205,6 @@ class MainActivityNavigationTest {
     }
 }
 
-//README.md//
-
 # Weather — погода для Санкт-Петербурга и Москвы
 
 Показывает погоду и координаты двух городов с навигацией между экранами.
@@ -249,3 +247,28 @@ class MainActivityNavigationTest {
 3. Выполнить `./gradlew installDebug` (или кнопка Run).
 
 ## Структура проекта
+
+```
+app/src/main/java/com/example/weather/
+├── MainActivity.kt              # NavHost + BottomNav
+├── TodayFragment.kt             # Экран «Погода»
+├── CitiesFragment.kt            # Экран «Города»
+├── DetailsFragment.kt           # Экран «Детали»
+├── MapFragment.kt               # Экран «Карта»
+├── data/Cities.kt               # Модель City + список городов
+└── util/WeatherUtils.kt         # Температура и коды погоды
+
+app/src/main/res/navigation/nav_graph.xml
+app/src/main/res/menu/bottom_nav_menu.xml
+```
+
+## Тесты
+
+- **JUnit** (`WeatherUtilsTest.kt`): 9 тестов — температура, коды погоды, валидность городов. Запуск: `./gradlew testDebugUnitTest`.
+- **Espresso** (`MainActivityNavigationTest.kt`): 1 сквозной тест — Today → Города → Детали. Запуск: `./gradlew connectedAndroidTest`.
+
+## Известные ограничения
+
+- Реальные погодные данные не загружаются — на экране заглушки.
+- Карта не подключена, `MapFragment` — заглушка.
+- Нет ViewModel, Repository и сети.
